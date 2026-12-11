@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Agent Trio · 交接现场</title>
+  <link rel="stylesheet" href="src/stage.css">
+  <script defer src="src/demo-history.js"></script>
+  <script defer src="src/pet-profiles.js"></script>
+  <script defer src="src/pet-interactions.js"></script>
+  <script defer src="src/stage.js"></script>
+</head>
+<body>
+  <div class="workspace">
+    <header class="app-bar">
+      <span class="brand"><i class="envelope" aria-hidden="true"></i>Agent Trio</span>
+      <span class="connection" id="connection" data-mode="connecting">正在连接</span>
+    </header>
+
+    <main class="dashboard">
+      <section class="live" aria-labelledby="live-heading">
+        <header class="section-heading">
+          <h1 id="live-heading">交接现场</h1>
+          <label class="active-picker" id="active-picker" hidden>
+            <span>进行中</span>
+            <select id="active-run" aria-label="切换进行中的任务"></select>
+          </label>
+        </header>
+
+        <div class="stage">
+          <header class="task-bar" id="task-bar" hidden>
+            <div class="task-info">
+              <p class="route" id="task-route"></p>
+              <h2 id="task-title"></h2>
+            </div>
+            <span class="status" id="task-status"></span>
+          </header>
+
+          <div class="workroom" id="workroom">
+            <div class="quiet" id="quiet">
+              <h2 id="quiet-title">等待连接本地服务</h2>
+              <p id="quiet-message"></p>
+            </div>
+            <div class="cast" id="cast"></div>
+            <div id="flight-path" class="flight-path" aria-hidden="true"></div>
+          </div>
+
+          <div class="task-footer" id="task-footer" hidden>
+            <p id="task-detail"></p>
+            <p id="task-model"></p>
+          </div>
+          <p id="announcement" class="visually-hidden" role="status"></p>
+        </div>
+      </section>
+
+      <aside class="archive" aria-labelledby="archive-heading">
+        <header class="section-heading"><h2 id="archive-heading">历史记录</h2></header>
+        <div class="archive-paper">
+          <ol class="run-list" id="run-history"></ol>
+          <p class="history-empty" id="history-empty">完成和中断的派单会留在这里。</p>
+          <details class="history-entry demo-entry">
+            <summary>
+              <span class="entry-top"><span class="entry-route">Codex → ZCode → Antigravity</span><span class="chip">离线示例</span></span>
+              <span class="entry-title">《一息之间》试玩评估</span>
+            </summary>
+            <ol class="demo-messages" id="demo-messages"></ol>
+          </details>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="workspace-footer">
+      <a href="assets/crosspet/LICENSE.md" target="_blank" rel="noopener">CrossPet 角色授权与署名 <span aria-hidden="true">↗</span></a>
+    </footer>
+  </div>
+
+  <div class="pet-menu" id="pet-menu" hidden></div>
+  <template id="actor-template">
+    <section class="actor">
+      <div class="actor-aura" aria-hidden="true"></div>
+      <div class="actor-shadow" aria-hidden="true"></div>
+      <div class="actor-motion">
+        <button class="actor-body" type="button">
+          <img class="pose" alt="" draggable="false">
+          <img class="pose" alt="" draggable="false">
+          <img class="blink" alt="" draggable="false">
+        </button>
+      </div>
+      <div class="actor-prop" aria-hidden="true"><i></i><i></i><i></i></div>
+      <p class="pet-speech" role="status" hidden></p>
+      <div class="nameplate"><strong></strong><span></span><button class="pet-options" type="button" aria-expanded="false">⋯</button></div>
+    </section>
+  </template>
+</body>
+</html>
