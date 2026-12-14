@@ -54,11 +54,12 @@ function bundle(native, installed = null) {
   return {version:digest.digest('hex'),data};
 }
 
-export function isCurrent(info) {
+export function isCurrent(info,{allowEdge=false}={}) {
   if (info.invalid || !info.entry || !info.enabled) return false;
   const dir = join(info.root,info.version);
-  const current = bundle(true,dir);
-  if (!current) return false;
+  const native = !allowEdge || existsSync(join(dir,'native'));
+  const current = bundle(native,dir);
+  if (!current || (!native && current.version !== info.version)) return false;
   if (current.version !== info.version || !current.data.every(({name,bytes}) => {
     const path = join(dir,name);
     return lstatSync(path,{throwIfNoEntry:false})?.isFile() && readFileSync(path).equals(bytes);
@@ -114,4 +115,5 @@ export function runWindow(action) {
   if (info.invalid) throw Error('窗口设置异常。');
   console.log(JSON.stringify({autoOpen:Boolean(info.enabled && info.entry),monitor:info.enabled,native:!!info.entry && existsSync(join(dirname(info.entry),"../native/TrioCompanion.exe")),version:info.version}));
 }
-if (import.meta.main) runWindow(process.argv[2] || 'status');
+if (import.meta.main ?? (process.argv[1] && resolve(process.argv[1])===import.meta.filename))
+  runWindow(process.argv[2] || 'status');

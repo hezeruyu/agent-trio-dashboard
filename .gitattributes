@@ -1,0 +1,2 @@
+# Keep CRLF bytes in the archive as well as in Windows checkouts.
+*.cmd -text whitespace=cr-at-eol

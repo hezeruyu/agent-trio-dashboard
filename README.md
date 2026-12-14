@@ -2,9 +2,16 @@
 
 看板显示 Codex、ZCode 和 Antigravity 之间的双向派单与续接。舞台在交接时只显示当前参与者，空闲时三位一起待机。已回报、失败和中断的任务可在历史记录展开。三方《一息之间》示例随项目提供，双击 `index.html` 可离线查看。
 
-**Windows 快速开始**　安装 Node.js 24 x64 后，解压可信的 Dashboard 发行包，双击 `Open-Dashboard.cmd`。首次运行会说明本机监控范围，输入 Y 启用。新版 Skill 的真实派单可唤起窗口。只想看角色时也可以直接打开 `index.html`，无需安装 CrossPet 或登录任何客户端。
+## Windows 首次安装
 
-**更新**　拿到新版本后退出旧托盘窗口，双击新目录的同一入口。启动器自动对比本地源码与已安装版本，同步有变化的看板，保留任务历史和 Skill 路由。源码相同时直接核验并打开已有副本。启动器不拉取 GitHub 更新。Windows 及 WebView2 环境要求见下方原生悬浮窗说明。
+1. 准备 Windows x64 和 [Node.js 24 或更新版本（x64）](https://nodejs.org/)。从 GitHub 克隆本仓库，或下载 ZIP **完整解压**到可写目录。准备继续开发时建议用 Git。
+2. 双击 **`Setup-All.cmd`**，阅读本机记录范围后输入 **Y** 并回车。安装器会在旁边准备 [agent-trio](https://github.com/hezeruyu/agent-trio)，校验安装文件，向三端同步 Skill，安装并打开只读看板。首选 Git，无法克隆时尝试固定版本 ZIP。已有同级源码与配套版本不一致时会停止并保留文件。
+3. 查看终端的客户端检查结果。Codex 需要登录，ZCode 需要启用模型，Antigravity 需要单独可用的 [官方 agy CLI](https://antigravity.google/docs/getting-started/)。有一端缺失时其余端仍可使用。安装不会派发真实任务，也不会从其他电脑迁移账号或路由。
+4. 重启已打开的客户端并新建对话。之后由 Skill 派单可自动唤起看板，平时手动打开用 **`Open-Dashboard.cmd`**。首次原生构建需要访问 NuGet，下载不可用时会尝试 Edge 只读窗口。只想看离线角色可直接打开 `index.html`，无需 CrossPet。
+
+**更新与开发**　先从托盘退出旧窗口，更新源码后双击 `Open-Dashboard.cmd` 同步看板。若也要升级 Skill，请先对齐两个仓库的配套版本，再运行 `Setup-All.cmd`。安装器不会替你覆盖或拉取已有 Git 工作区。详见[换机验收与开发交接](HANDOFF.md)。
+
+## 看板操作
 
 桌面看板把当前任务放在左侧。多单并行时，点击舞台下方的任务卡，或聚焦后用方向键切换。右上角的「历史记录」可收起侧栏，再次展开时保留搜索与筛选。历史条目展示任务标题、派单方向、模型来源和回复摘要，展开可看完整记录。
 
@@ -12,7 +19,7 @@
 
 角色对应模型家族，名字下方显示运行它的客户端和状态。例如，DeepSeek 可以通过 ZCode 执行。「请求」表示客户端尚未确认实际模型，「形象」表示仅用该角色代表发起方。系统开启减少动态效果时，交接会直接更新状态，玻璃高光也会停用。
 
-单独使用本仓库时，请安装 Node.js 24。在本目录执行 `node tools/start.mjs` 打开菜单，或用 `node tools/build-demo.mjs` 生成离线演示。下文的 .cmd 入口及联合包路径适用于两个仓库并列解压的完整发行包。模拟演练及完整联合测试需要配套的 Skill 源码。
+在本目录执行 `node tools/start.mjs` 打开菜单，或用 `node tools/build-demo.mjs` 生成离线演示。模拟演练及完整联合测试需要同级的 `agent-trio` 源码目录。
 
 ## 图形化派单与队列
 
@@ -38,7 +45,7 @@
 
 ### 离线体验队列
 
-打开联合包里的 demo.html，依次选择「＋ 新建派单」「套用模板」「加入队列」。12 秒内再加一项，就能看到第一项执行、第二项等待。点击队列里的任务可切换舞台，等待项可直接取消。模拟任务按顺序自动完成，也可以手动模拟完成。此模式不连接本机服务，页面刷新后重置。示例中的原有任务单独展示，不占新建任务的队列位置。
+打开本目录的 `index.html`，依次选择「＋ 新建派单」「套用模板」「加入队列」。12 秒内再加一项，就能看到第一项执行、第二项等待。点击队列里的任务可切换舞台，等待项可直接取消。模拟任务按顺序自动完成，也可以手动模拟完成。此模式不连接本机服务，页面刷新后重置。示例中的原有任务单独展示，不占新建任务的队列位置。
 
 ### 客户端检查、模板与重试
 
@@ -67,7 +74,7 @@
 
 ### 让桌面上的 Agent 自动出现在看板
 
-1. 用配套安装器为需要的宿主安装完整 Skill。打开联合包的 `Start-Windows.cmd`，选择「4 桌面宿主关联」。确认记录范围后输入 `YES`。在同一 Windows 用户下运行的新调用即可读取此设置。旧脚本需要先升级。
+1. 联合安装已启用关联。手动设置时，安装配套 Skill 后执行 `node tools/start.mjs`，选择「4 桌面宿主关联」。确认记录范围后输入 `YES`。在同一 Windows 用户下运行的新调用即可读取此设置。
 2. 重新启动看板，选择只读或派单模式。固定日志位于 `%USERPROFILE%\.agent-trio\history`，换解压目录后仍可使用。旧日志不会移动、合并或删除。根调用需要提供 `--from`。直接调用只写入元数据。
 3. 再选「4」可关闭关联。看板会恢复原来的日志目录，固定目录下的历史仍然保留。设置仅由 `%USERPROFILE%\.agent-trio\desktop-monitor.v1` 标记控制，不写注册表，不安装后台服务。
 4. 手动环境配置仍然可用。直接调用时 `AGENT_TRIO_MONITOR=0` 明确关闭，`AGENT_TRIO_MONITOR=1` 和 `AGENT_TRIO_DASHBOARD_DIR` 一起设置时优先使用指定路径。若只设置了其他路径，没有同时启用监控，桌面调用不会自动写入该路径。
@@ -122,16 +129,16 @@
 
 ### Windows 本地演练
 
-运行联合包中的 Practice-Windows.cmd，打开它打印的完整本机链接。顶部应显示「本地演练」。此模式会运行真正的 Node 派单代码和 Skill，客户端使用隔离的模拟程序，无需模型账号。请保留默认子目录 `.`。原有演练 A、B 和表单新建的队列独立运行。
+执行 `node tools/start.mjs`，选择「2 离线演练」，打开它打印的完整本机链接。顶部应显示「本地演练」。此模式会运行真正的 Node 派单代码和 Skill，客户端使用隔离的模拟程序，无需模型账号。请保留默认子目录 `.`。原有演练 A、B 和表单新建的队列独立运行。
 
 ### 使用真实客户端
 
-只有在本机已登录接收端、检查权限并准备好受信任的工作目录后才使用此模式。在联合包根目录打开 PowerShell，先把最后一行的示例目录换成实际存在的项目目录。
+只有在本机已登录接收端、检查权限并准备好受信任的工作目录后才使用此模式。在 Dashboard 仓库打开 PowerShell，先把最后一行的示例目录换成实际存在的项目目录。
 
 ```powershell
-$env:AGENT_TRIO_ENTRY = (Resolve-Path .\agent-trio\scripts\trio.mjs).Path
-$env:AGENT_TRIO_DASHBOARD_DIR = Join-Path $PWD 'agent-trio-dashboard\work\live'
-node .\agent-trio-dashboard\tools\live-server.mjs --dispatch-root 'C:\Projects\MyProject'
+$env:AGENT_TRIO_ENTRY = (Resolve-Path ..\agent-trio\scripts\trio.mjs).Path
+$env:AGENT_TRIO_DASHBOARD_DIR = Join-Path $PWD 'work\live'
+node .\tools\live-server.mjs --dispatch-root 'C:\Projects\MyProject'
 ```
 
 打开终端打印的完整链接，包含本次启动专用的 #dispatch= 部分。不要转发、截图分享、代理转发或公开该链接。服务器固定监听本机回环地址。重启后旧链接不能派单。没有启动参数时服务仍只读，--allow-cancel 单独启用取消，--dispatch-root 同时启用派单与取消。

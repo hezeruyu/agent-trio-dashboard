@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
 import {createInterface} from 'node:readline/promises';
 import {desktopWindow} from './profile.mjs';
 import {isCurrent, runWindow, setWindow} from './window.mjs';
@@ -16,11 +16,17 @@ export async function prepare({info, current, ask, running, install}) {
   return first ? 'installed' : 'updated';
 }
 
+export function companionRunning() {
+  return /TrioCompanion\.exe/i.test(execFileSync(join(process.env.SystemRoot,'System32','tasklist.exe'),
+    ['/NH','/FO','CSV','/FI','IMAGENAME eq TrioCompanion.exe','/FI','USERNAME eq '+process.env.USERNAME],
+    {encoding:'utf8',windowsHide:true}));
+}
+
 async function launch() {
   if (process.platform !== 'win32' || process.arch !== 'x64' || Number(process.versions.node.split('.')[0]) < 24)
     throw Error('需要 Windows x64 和 Node.js 24 或以上的 x64 版本。');
   const action = await prepare({
-    info:desktopWindow(), current:isCurrent,
+    info:desktopWindow(), current:info=>isCurrent(info,{allowEdge:true}),
     async ask() {
       console.log('Agent Trio · 桌面看板\n安装后，配套 Skill 派单时自动打开只读窗口。');
       console.log('本机记录任务标题、客户端、模型及状态。直接通过 Skill 调用时不记录提示词和回复正文。');
@@ -29,13 +35,12 @@ async function launch() {
       try { return await input.question('安装并启用本机监控？输入 Y 确认，直接回车退出  '); }
       finally { input.close(); }
     },
-    running:() => /TrioCompanion\.exe/i.test(execFileSync(join(process.env.SystemRoot,'System32','tasklist.exe'),
-      ['/NH','/FO','CSV','/FI','IMAGENAME eq TrioCompanion.exe','/FI','USERNAME eq '+process.env.USERNAME],
-      {encoding:'utf8',windowsHide:true})),
+    running:companionRunning,
     install:() => setWindow(true,undefined,true),
   });
   if (action === 'cancel') return;
   if (action !== 'open') console.log('看板已就绪。右键角色选「叫上伙伴」，也可以点击头像摸摸头。');
   runWindow('open');
 }
-if (import.meta.main) launch().catch(error => { console.error(error.message); process.exitCode=1; });
+if (import.meta.main ?? (process.argv[1] && resolve(process.argv[1])===import.meta.filename))
+  launch().catch(error => { console.error(error.message); process.exitCode=1; });

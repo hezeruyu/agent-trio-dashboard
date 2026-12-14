@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createConnection, createServer } from 'node:net';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { desktopWindow } from './profile.mjs';
 import { edgePath } from './window.mjs';
 import { buildServer } from './live-server.mjs';
@@ -155,7 +155,7 @@ function run(info, first) {
   });
 }
 
-if (import.meta.main && process.platform === 'win32') {
+if ((import.meta.main ?? (process.argv[1] && resolve(process.argv[1])===import.meta.filename)) && process.platform === 'win32') {
   const info = desktopWindow();
   const id = process.argv[2];
   if (info.enabled && info.entry === import.meta.filename && (id === 'open' || uuid.test(id))) run(info,id);

@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {once} from 'node:events';
 import {randomUUID} from 'node:crypto';
-import {setWindow} from '../tools/window.mjs';
+import {isCurrent,setWindow} from '../tools/window.mjs';
 import {desktopWindow} from '../tools/profile.mjs';
 import {wakeQueue} from '../tools/wake.mjs';
 import {buildServer} from '../tools/live-server.mjs';
@@ -31,6 +31,14 @@ test('auto-open uses a local application copy, not a checkout path, and disablin
   assert.equal(off.entry,null);
   assert.equal(off.enabled,true);
   assert.equal(readFileSync(note,'utf8'),'kept');
+});
+
+test('an offline Edge fallback reopens without a rebuild, but setup still retries native',t=>{
+  const info=setWindow(true,homeFor(t));
+  assert.equal(isCurrent(info),false);
+  assert.equal(isCurrent(info,{allowEdge:true}),true);
+  writeFileSync(info.entry,'changed');
+  assert.throws(()=>isCurrent(info,{allowEdge:true}),/副本已变化/);
 });
 
 test('invalid marker cannot name a launcher or be silently overwritten', t => {

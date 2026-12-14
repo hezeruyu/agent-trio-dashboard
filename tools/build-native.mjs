@@ -25,7 +25,12 @@ export function buildNative() {
   try {
     if (!existsSync(archive)) {
       archive = join(base,'sdk.zip');
-      run(join(system,'curl.exe'),['-q','-fsS','--max-time','60',sdk,'-o',archive]);
+      try { run(join(system,'curl.exe'),['-q','-fsS','--max-time','60',sdk,'-o',archive]); }
+      catch (cause) {
+        const error=new Error('下载 WebView2 SDK 失败，请检查 NuGet 网络连接。',{cause});
+        error.code='SDK_DOWNLOAD_FAILED';
+        throw error;
+      }
     }
     if (!valid(archive)) throw Error('WebView2 SDK 校验失败。请检查 ' + archive);
     const lib = 'lib/net462/Microsoft.Web.WebView2.';
