@@ -150,17 +150,116 @@
       : { pose: 'ready', label: '进程已启动', detail: '等待 ZCode 会话出现' };
   }
 
+  function pickerState(run) {
+    if (run.cancelling) return '取消中';
+    if (run.position > 0) return '排队 #' + run.position;
+    return stateLabel(run);
+  }
+
+  function pickerModelBadge(run) {
+    const info = identify(run);
+    const prefix = info.source === '实际模型' ? '实报 · '
+      : info.source === '请求模型' ? '请求 · '
+      : info.source === '记录模型' ? '记录 · ' : '';
+    const raw = (run?.modelId || run?.requestedModel || '').split('/').at(-1);
+    const label = info.source === '模型待确认' ? '模型未知' : prefix + (info.art !== 'unknown' ? info.name : raw || info.name);
+    return { label, source: info.source, detail: info.detail };
+  }
+
+  function selectActiveRun(id, focusTarget = false) {
+    if (!id || selectedId === id) return;
+    selectedId = id;
+    clearCue();
+    renderScene();
+    if (focusTarget) {
+      const strip = byId('active-switcher');
+      const target = strip?.querySelector('[data-run-id="' + CSS.escape(id) + '"]');
+      target?.focus();
+    }
+  }
+
+  function bindSwitcherKeys(strip) {
+    if (!strip || strip.dataset.bound) return;
+    strip.dataset.bound = '1';
+    strip.addEventListener('keydown', (event) => {
+      const buttons = [...strip.querySelectorAll('.switcher-item')];
+      if (!buttons.length) return;
+      const index = buttons.indexOf(document.activeElement);
+      if (index === -1) return;
+      let next = -1;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % buttons.length;
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + buttons.length) % buttons.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = buttons.length - 1;
+      if (next >= 0) {
+        event.preventDefault();
+        const button = buttons[next];
+        button.focus();
+        button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        selectActiveRun(button.dataset.runId);
+      }
+    });
+  }
+
   function liveSelection() {
     const runs = snapshot?.runs.filter(active) ?? [];
     const run = runs.find((item) => item.id === selectedId) ?? runs[0];
     selectedId = run?.id ?? null;
-    const key = JSON.stringify(runs.map(({ id, title }) => [id, title]));
+    const strip = byId('active-switcher');
+    bindSwitcherKeys(strip);
+    const key = JSON.stringify(runs.map((item) => [
+      item.id, item.title, item.from, item.to, item.status, item.position,
+      item.cancelling, item.activity?.kind, item.modelId, item.requestedModel, item.modelSource,
+    ]));
     if (pickerKey !== key) {
-      elements.select.replaceChildren(...runs.map((item) => new Option(item.title + ' · ' + routeLabel(item.from, item.to), item.id)));
-      text(byId('active-summary'), runs.length + ' 项任务 · 切换');
+      elements.select.replaceChildren(...runs.map((item) => {
+        const model = pickerModelBadge(item);
+        return new Option(item.title + ' · ' + routeLabel(item.from, item.to) + ' · ' + pickerState(item) + ' · ' + model.label, item.id);
+      }));
+      text(byId('active-summary'), runs.length + ' 项任务');
+      if (strip) {
+        strip.replaceChildren(...runs.map((item) => {
+          const button = node('button', 'switcher-item');
+          button.type = 'button';
+          button.dataset.runId = item.id;
+          button.dataset.state = item.position > 0 ? 'queued-wait' : item.status;
+          const routeText = routeLabel(item.from, item.to);
+          const stateText = pickerState(item);
+          const model = pickerModelBadge(item);
+          button.title = item.title + '\n' + routeText + ' · ' + stateText + '\n' + model.detail;
+          const top = node('span', 'switcher-top');
+          top.append(node('span', 'switcher-title', item.title));
+          const stateBadge = node('span', 'switcher-state', stateText);
+          stateBadge.dataset.state = item.position > 0 ? 'queued' : item.status;
+          top.append(stateBadge);
+          const meta = node('span', 'switcher-meta');
+          meta.append(node('span', 'switcher-route', routeText));
+          const modelSpan = node('span', 'switcher-model', model.label);
+          modelSpan.dataset.source = model.source;
+          meta.append(modelSpan);
+          button.append(top, meta);
+          button.addEventListener('click', () => selectActiveRun(item.id));
+          return button;
+        }));
+      }
       pickerKey = key;
     }
-    elements.picker.hidden = runs.length < 2;
+    const multi = runs.length >= 2;
+    elements.picker.hidden = !multi;
+    if (strip) {
+      strip.hidden = !multi;
+      for (const button of strip.querySelectorAll('.switcher-item')) {
+        const current = button.dataset.runId === run?.id;
+        button.classList.toggle('is-current', current);
+        if (current) {
+          button.setAttribute('aria-current', 'true');
+          button.tabIndex = 0;
+        } else {
+          button.removeAttribute('aria-current');
+          button.tabIndex = -1;
+        }
+      }
+    }
     if (run) elements.select.value = run.id;
     return run;
   }
@@ -356,6 +455,14 @@
 
   function renderScene() {
     const current = liveSelection();
+    // Polling can retire, restart or cancel the task a cue belongs to. Drop
+    // its flight and gesture instead of landing a stale envelope on a new scene.
+    if (cue && snapshot) {
+      const source = snapshot.runs.find(r => r.id === cue.run.id);
+      const stale = !source || source.cancelling || awaiting.has(source.id) ||
+        (cue.kind === 'dispatch' ? !active(source) : active(source));
+      if (stale) clearCue();
+    }
     const run = cue && cue.kind !== 'dispatch' ? cue.run : current;
     renderFamily(run);
     renderQueue(run);
@@ -396,14 +503,21 @@
     stopButton.hidden = !run || !active(run) || !(run.cancellable || cancelling);
     stopButton.disabled = Boolean(cancelling);
     text(stopButton, cancelling ? '取消请求中…' : '取消任务');
+    const phase = run && cue?.run.id === run.id ? cue : null;
+    // Gestures belong to one cue only. Without an active handoff, retire them
+    // so a later switch or failure never inherits an old landing effect.
+    if (!phase) for (const actor of actors.values()) delete actor.shell.dataset.gesture;
+    // The waiting partner gets its own restrained cue, never the playful
+    // idle repertoire that belongs to an unoccupied room.
+    const waiting = run && !phase && !cancelling && active(run) ? run.from : null;
     for (const actor of actors.values()) {
       actor.pet.setIdle(!run);
       actor.shell.toggleAttribute('data-working', run?.status === 'running' && actor.agent === run.to &&
         !(cue?.kind === 'dispatch' && !cue.landed));
+      actor.shell.toggleAttribute('data-waiting', Boolean(waiting) && actor.agent === waiting);
     }
     if (!run) return;
 
-    const phase = cue?.run.id === run.id ? cue : null;
     const returning = phase?.kind === 'return';
     const status = phase?.kind === 'dispatch' && !phase.landed ? '派单中'
       : returning && !phase.landed ? '回报中' : stateLabel(run);
@@ -430,7 +544,7 @@
       pose(worker, 'ready', '准备接收');
       text(byId('task-detail'), agents[run.from].name + ' 已提交派单');
     } else {
-      pose(sender, 'wait', '等待回报');
+      pose(sender, 'wait', run.position > 0 ? '等待队列' : '等待回报');
       pose(worker, activity.pose, activity.label);
       text(byId('task-detail'), activity.detail);
     }
@@ -460,31 +574,40 @@
       return;
     }
     const isReturn = phase.kind === 'return';
+    const from = actors.get(isReturn ? phase.run.to : phase.run.from);
+    const to = actors.get(isReturn ? phase.run.from : phase.run.to);
+    if (!from || !to) return deliver(phase);
     const room = elements.workroom.getBoundingClientRect();
-    const origin = actors.get(isReturn ? phase.run.to : phase.run.from).shell.querySelector('.actor-motion').getBoundingClientRect();
-    const destination = actors.get(isReturn ? phase.run.from : phase.run.to).shell.querySelector('.actor-motion').getBoundingClientRect();
+    const origin = from.shell.querySelector('.actor-motion').getBoundingClientRect();
+    const destination = to.shell.querySelector('.actor-motion').getBoundingClientRect();
     if (!room.width || !room.height) return deliver(phase);
     const direction = isReturn ? -1 : 1;
-    const x1 = origin.left - room.left + origin.width * (.5 + direction * .18);
-    const x2 = destination.left - room.left + destination.width * (.5 - direction * .14);
-    // Keep the arc anchored inside the stage if it resizes during a handoff.
-    const y = Math.min(room.height * .55, origin.top - room.top + origin.height * .59);
-    const height = Math.min(96, room.height * .23);
+    const x1 = origin.left - room.left + origin.width * (.5 + direction * .2);
+    const x2 = destination.left - room.left + destination.width * (.5 - direction * .16);
+    // Keep the arc anchored above both nameplates if the stage resizes mid-handoff.
+    const y = Math.min(room.height * .52, origin.top - room.top + origin.height * .6);
+    // The return trip carries the finished answer: a higher, longer arc reads
+    // as a delivery being handed back rather than a fresh order going out.
+    const height = Math.min(isReturn ? 112 : 92, room.height * (isReturn ? .25 : .21));
+    // Never let the arc peak leave the room; the envelope must stay visible
+    // and well clear of the nameplates at the bottom.
+    const peak = Math.max(14, y - height);
     const at = (x, y, angle, scale) => ({
       left: (x / room.width * 100) + '%',
       top: (y / room.height * 100) + '%',
       transform: 'translate(-50%, -50%) rotate(' + angle + 'deg) scale(' + scale + ')',
     });
 
+    to.shell.dataset.gesture = 'expect';
     const envelope = node('i', 'envelope' + (isReturn ? ' returning' : ''));
     elements.flight.replaceChildren(envelope);
     phase.flight = envelope.animate([
-      { ...at(x1 - direction * 7, y + 9, -direction * 18, .65), opacity: 0 },
-      { ...at(x1, y, -direction * 12, 1), opacity: 1, offset: .18 },
-      { ...at((x1 + x2) / 2, y - height, direction * 14, 1.16), opacity: 1, offset: .55 },
-      { ...at(x2, y - 9, direction * 8, .94), opacity: 1, offset: .9 },
-      { ...at(x2, y + 3, 0, .67), opacity: 0 },
-    ], { duration: 820, easing: 'ease-in-out', fill: 'both' });
+      { ...at(x1 - direction * 9, y + 12, -direction * 22, .56), opacity: 0 },
+      { ...at(x1, y, -direction * 14, 1), opacity: 1, offset: .16 },
+      { ...at((x1 + x2) / 2, peak, direction * 12, 1.18), opacity: 1, offset: .52 },
+      { ...at(x2 + direction * 2, y - 6, direction * 6, .92), opacity: 1, offset: .88 },
+      { ...at(x2, y + 2, direction * 2, .72), opacity: 0 },
+    ], { duration: isReturn ? 940 : 820, easing: 'cubic-bezier(.34,.08,.32,.98)', fill: 'both' });
     phase.flight.finished.then(() => {
       envelope.remove();
       deliver(phase);
