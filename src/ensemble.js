@@ -46,5 +46,10 @@
     return window.trioHandoff.decide({previous, current, visible, now}) === 'dispatch' ? current : null;
   }
 
-  window.trioEnsemble = {plan, coStart};
+  // A receipt still has a run. Only an empty stage brings everyone back.
+  function members(run, seats) {
+    return run ? seats?.members ?? [run.from, run.to] : [...hosts];
+  }
+
+  window.trioEnsemble = {plan, coStart, members};
 })();

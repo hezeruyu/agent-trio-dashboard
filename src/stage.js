@@ -115,7 +115,6 @@
     if (!collapsing && matchMedia('(max-width: 830px)').matches)
       archivePane.scrollIntoView({block: 'start', behavior: motionPreference.matches ? 'instant' : 'smooth'});
   };
-  let participants = ['codex', 'zcode'];
 
   function setConnection(mode) {
     elements.connection.dataset.mode = mode;
@@ -597,14 +596,12 @@
       phase.peer = null;
     }
     showLinks(routes, run);
-    if (run) participants = [run.from, run.to];
-    const members = ensemble?.members ?? participants;
+    const members = window.trioEnsemble.members(run, ensemble);
     const inbound = agent => routes.find(r => r.to === agent);
     const lineup = members.map(agent => {
       const current = actors.get(agent);
-      // Stay with the last known character between tasks. Never infer a live
-      // model from this placeholder when another task arrives.
-      const identity = !run && current && current.art !== 'unknown'
+      // Keep ZCode's last familiar mascot without duplicating GPT or Gemini.
+      const identity = !run && agent === 'zcode' && ['deepseek','kimi','minimax'].includes(current?.art)
         ? { ...identify({modelId:current.art}), source:'形象', detail:'待机角色' }
         : participant(agent, inbound(agent) ?? routes[0] ?? run, rows);
       const actor = current?.art === identity.art ? current : makeActor(agent, identity);

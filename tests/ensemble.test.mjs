@@ -22,6 +22,20 @@ const expectPlan = (kind, runs, selectedId, ids) => {
 const parallel = [run('c', 'codex', 'zcode'), run('g', 'codex', 'gemini')];
 const chain = [run('a', 'codex', 'zcode'), run('b', 'zcode', 'gemini', { parentId: 'a' })];
 
+test('idle shows everyone on startup and after a two-person receipt', () => {
+  const {members} = sandbox.window.trioEnsemble;
+  const trio = ['codex', 'zcode', 'gemini'];
+  assert.deepEqual(Array.from(members(null, null)), trio);
+  for (const task of parallel) {
+    const pair = [task.from, task.to];
+    assert.deepEqual(Array.from(members(task, null)), pair);
+    assert.deepEqual(Array.from(members({...task, status:'completed'}, null)), pair);
+    assert.deepEqual(Array.from(members(null, null)), trio);
+  }
+  const seats = plan(parallel, 'c');
+  assert.deepEqual(members(parallel[0], seats), seats.members);
+});
+
 test('two roots from one host form a parallel plan', () => {
   for (const selectedId of ['c', 'g']) expectPlan('parallel', parallel, selectedId, ['c', 'g']);
 });
