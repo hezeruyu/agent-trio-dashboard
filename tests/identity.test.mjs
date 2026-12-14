@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import identity from '../src/identity.js';
 const {identify,participant}=identity;
 test('角色跟随模型，执行客户端可以不变',()=>{
-  for(const [id,art] of [['custom/deepseek-v4.1-flash','deepseek'],['MiniMax-M4','minimax'],['kimi-k3.1-pro','kimi'],['gpt-6.2-sol','gpt'],['gemini-3-pro','gemini']]){
+  for(const [id,art] of [['custom/deepseek-v4.1-flash','deepseek'],['MiniMax-M4','minimax'],['kimi-k3.1-pro','kimi'],['gpt-6.2-sol','gpt'],['gpt-6.3-astra','gpt'],['gemini-3-pro','gemini']]){
     const run={from:'codex',to:'zcode',requestedModel:id};
     assert.equal(participant('zcode',run,[]).art,art);
     assert.equal(identify(run).source,'请求模型');
