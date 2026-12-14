@@ -1,3 +1,5 @@
+import { spawn } from 'node:child_process';
+import { buildNative } from './build-native.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
@@ -6,7 +8,7 @@ import { setDesktop } from './desktop.mjs';
 import { isUiFile } from './live-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const tools = ['window.mjs','desktop.mjs','wake.mjs','live-server.mjs','live-store.mjs','queue.mjs',
+const tools = ['build-native.mjs','window.mjs','desktop.mjs','wake.mjs','live-server.mjs','live-store.mjs','queue.mjs',
   'profile.mjs','redact.mjs','dispatch.mjs','health.mjs'];
 
 export function edgePath(env = process.env) {
@@ -14,7 +16,7 @@ export function edgePath(env = process.env) {
     .map(base => join(base,'Microsoft','Edge','Application','msedge.exe')).find(p => existsSync(p));
 }
 
-function bundle() {
+function bundle(native) {
   const files = ['index.html', ...tools.map(name => 'tools/' + name)];
   for (const folder of ['src','assets']) {
     for (const path of readdirSync(join(root,folder), {recursive:true})) {
@@ -30,19 +32,25 @@ function bundle() {
     digest.update(name + '\0' + bytes.length + '\0').update(bytes);
     return {name,bytes};
   });
+  if (native) {
+    for (const item of buildNative()) {
+      digest.update(item.name + '\0' + item.bytes.length + '\0').update(item.bytes);
+      data.push(item);
+    }
+  }
   return {version:digest.digest('hex'),data};
 }
 
 // Copy only the reviewed application, never logs, user profiles or a checkout path.
 // Existing running copies can finish from their immutable version directory.
-export function setWindow(enabled,home) {
+export function setWindow(enabled,home,native=false) {
   const info = desktopWindow(home);
   if (info.invalid || typeof enabled !== 'boolean') throw Error('窗口设置异常，已保留原状。');
   if (!enabled) {
     if (info.version) unlinkSync(info.windowMarker);
     return desktopWindow(home);
   }
-  const {version,data} = bundle();
+  const {version,data} = bundle(native);
   mkdirSync(info.root, {recursive:true,mode:0o700});
   const destination = join(info.root,version);
   if (!existsSync(destination)) {
@@ -70,10 +78,15 @@ export function setWindow(enabled,home) {
 }
 
 export function runWindow(action) {
-  if (!['enable','disable','status'].includes(action)) throw Error('node tools/window.mjs enable|disable|status');
+  if (!['native','enable','disable','status','open'].includes(action)) throw Error('node tools/window.mjs native|enable|disable|status|open');
   if (action === 'enable' && (process.platform !== 'win32' || !edgePath())) throw Error('需要 Windows 和 Microsoft Edge。');
-  const info = action === 'status' ? desktopWindow() : setWindow(action === 'enable');
+  const info = ['status','open'].includes(action) ? desktopWindow()
+    : setWindow(action !== 'disable',undefined,action === 'native');
+  if (action === 'open') {
+    if (!info.entry || !info.enabled || process.platform !== 'win32') throw Error('请先启用窗口。');
+    spawn(process.execPath,[info.entry,'open'],{cwd:info.base,detached:true,windowsHide:true,stdio:'ignore'}).unref();
+  }
   if (info.invalid) throw Error('窗口设置异常。');
-  console.log(JSON.stringify({autoOpen:Boolean(info.enabled && info.entry),monitor:info.enabled,version:info.version}));
+  console.log(JSON.stringify({autoOpen:Boolean(info.enabled && info.entry),monitor:info.enabled,native:!!info.entry && existsSync(join(dirname(info.entry),"../native/TrioCompanion.exe")),version:info.version}));
 }
 if (import.meta.main) runWindow(process.argv[2] || 'status');

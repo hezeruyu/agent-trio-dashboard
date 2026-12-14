@@ -65,10 +65,16 @@ function focus(port, check = false) {
 }
 
 function run(info, first) {
-  const pipeName = '\\\\.\\pipe\\trio-window-' + createHash('sha256').update(info.base.toLowerCase()).digest('hex').slice(0,24);
+  const pipeName = '\\\\.\\pipe\\trio-window-' + createHash('sha256').update(info.base.toLowerCase() + info.version).digest('hex').slice(0,24);
   const queue = wakeQueue(info);
   let server, store, port, checking = false, lastSeen = Date.now(), lastOpen = 0;
-  function show() {
+  let companion = null;
+  const exe = join(import.meta.dirname,'../native/TrioCompanion.exe');
+  function show(command) {
+    if (companion) {
+      if (companion.stdin.writable) companion.stdin.write(command === 'open' ? 'open\n' : 'wake\n');
+      return;
+    }
     if (!port || checking || Date.now() - lastOpen < 3000) return;
     checking = true;
     (async () => {
@@ -93,9 +99,9 @@ function run(info, first) {
       if (message.length > 36) socket.destroy();
     });
     socket.on('end', () => {
-      if (queue.offer(message)) {
+      if (message === 'open' || queue.offer(message)) {
         lastSeen = Date.now();
-        show();
+        show(message);
       }
     });
   });
@@ -107,7 +113,7 @@ function run(info, first) {
     client.once('connect', () => client.end(first));
   });
   hub.listen(pipeName, () => {
-    if (!queue.offer(first)) return hub.close();
+    if (first !== 'open' && !queue.offer(first)) return hub.close();
     store = createLiveStore({dir:info.history,allowCancel:false});
     server = buildServer(store,false,null,queue);
     server.on('request', req => {
@@ -116,7 +122,25 @@ function run(info, first) {
     server.once('error', () => { store.close(); hub.close(); });
     server.listen(0,'127.0.0.1', () => {
       port = server.address().port;
-      show();
+      if (existsSync(exe)) {
+        const child = spawn(exe,[String(port)],{cwd:join(import.meta.dirname,'../native'),stdio:['pipe','ignore','ignore']});
+        companion = child;
+        child.stdin.on('error', () => {});
+        child.on('error', () => {});
+        child.once('close',code => {
+          companion = null;
+          if (code !== 0) {
+            startEdge();
+            return;
+          }
+          hub.close();
+          server.close(() => store.close());
+          server.closeAllConnections();
+        });
+      } else startEdge();
+    });
+    function startEdge() {
+      show(first);
       // Hidden windows can be throttled by Edge. Check for an actual close before retiring.
       const timer = setInterval(async () => {
         if (Date.now() - lastSeen < 30000 || checking) return;
@@ -127,12 +151,12 @@ function run(info, first) {
         server.close(() => store.close());
         server.closeAllConnections();
       },10000);
-    });
+    }
   });
 }
 
 if (import.meta.main && process.platform === 'win32') {
   const info = desktopWindow();
   const id = process.argv[2];
-  if (info.enabled && info.entry === import.meta.filename && uuid.test(id)) run(info,id);
+  if (info.enabled && info.entry === import.meta.filename && (id === 'open' || uuid.test(id))) run(info,id);
 }

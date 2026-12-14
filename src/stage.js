@@ -3,6 +3,8 @@
 
   const desktop = location.protocol === 'http:' && location.hostname === '127.0.0.1'
     && new URLSearchParams(location.search).get('desktop') === '1';
+  const companion = desktop && new URLSearchParams(location.search).get('companion') === '1'
+    ? window.trioCompanion.mount(window.chrome?.webview) : null;
   const wakes = desktop && window.trioWindowFocus.tracker();
   const windowTitle = 'Agent Trio Live [' + location.port + ']';
   if (desktop) document.title = windowTitle;
@@ -508,7 +510,10 @@
     renderQueue(run);
     renderRelay(run);
     trace.render(run);
-    if (desktop && !run) document.title = windowTitle;
+    if (desktop && !run) {
+      document.title = windowTitle;
+      companion?.update(null, elements.connection.dataset.mode === 'live' ? '待机' : elements.connection.textContent);
+    }
     elements.quiet.hidden = Boolean(run);
     elements.taskBar.hidden = !run;
     elements.taskFooter.hidden = !run;
@@ -575,6 +580,7 @@
     const statusElement = byId('task-status');
     statusElement.dataset.state = cancelling && active(run) ? 'cancelling' : run.status;
     text(statusElement, status);
+    companion?.update(run,status,byId('task-route').textContent,phase?.kind === 'dispatch');
     if (desktop) document.title = windowTitle + ' · ' + status;
     text(byId('task-model'), identify(run).detail);
 
@@ -608,6 +614,7 @@
   function clearCue() {
     if (!cue) return;
     clearTimeout(cue.timer);
+    if (cue.frame) cancelAnimationFrame(cue.frame);
     cue.receipt?.removeAttribute('data-received');
     cue.flight?.cancel();
     cue = null;
@@ -631,6 +638,7 @@
   function deliver(phase) {
     if (cue !== phase) return;
     phase.landed = true;
+    if (phase.kind === 'return') companion?.arrived();
     const target = phase.kind === 'return' ? phase.run.from : phase.run.to;
     const actor = actors.get(target);
     if (actor && phase.flight) actor.shell.dataset.gesture = 'catch';
@@ -640,6 +648,17 @@
   }
 
   function flyEnvelope(phase) {
+    if (cue !== phase) return;
+    // WebView2 applies the native resize asynchronously. Measuring the stage
+    // inside the mini viewport can give a zero-height route on the first frame.
+    if (companion && document.documentElement.dataset.view === 'stage' &&
+        (innerWidth < 580 || innerHeight < 400) && !motionPreference.matches) {
+      phase.resizeDeadline ??= performance.now() + 850;
+      if (performance.now() < phase.resizeDeadline) {
+        phase.frame = requestAnimationFrame(() => flyEnvelope(phase));
+        return;
+      }
+    }
     if (motionPreference.matches || !Element.prototype.animate) {
       deliver(phase);
       return;

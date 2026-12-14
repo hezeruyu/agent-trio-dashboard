@@ -61,7 +61,8 @@ async function main() {
     if (args?.windowSettings) {
       runWindow('status');
       io.print('启用时安装或更新本机只读看板，并启用固定目录的元数据记录。关闭后保留记录与桌面关联。');
-      const action = (await io.ask('输入 ON 启用或更新，OFF 关闭，回车退出  ')).trim();
+      const action = (await io.ask('输入 NATIVE 安装原生悬浮窗，ON 使用 Edge，OPEN 打开，OFF 关闭，回车退出  ')).trim();
+      if (action === 'NATIVE' || action === 'OPEN') runWindow(action.toLowerCase());
       if (action === 'ON' || action === 'OFF') runWindow(action === 'ON' ? 'enable' : 'disable');
       return;
     }

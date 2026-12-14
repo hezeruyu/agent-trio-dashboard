@@ -1,0 +1,140 @@
+html[data-view] :is(.pet-rail, .pet-strip) {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  font: 12px/1 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color: #162238;
+  user-select: none;
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.72), rgba(235, 243, 255, 0.42));
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 8px 24px -6px rgba(34, 58, 108, 0.14), inset 0 1px 0.5px rgba(255, 255, 255, 0.92), inset 0 -1px 1px rgba(130, 160, 225, 0.22);
+}
+html[data-view] .pet-rail { height: 36px; gap: 7px; padding: 0 7px 0 11px; border-radius: 13px; -webkit-app-region: drag; }
+html[data-view="stage"] .pet-rail { height: 42px; gap: 9px; padding: 0 10px 0 14px; border-radius: 15px; }
+html[data-view] .pet-orb {
+  width: 9px; height: 9px; flex: none; border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #d8f3ff, #4a8cff 62%, #4338ca);
+  box-shadow: 0 0 6px rgba(74, 140, 255, 0.48), inset 0 0.5px 1px #fff;
+}
+html[data-view][data-busy="true"] .pet-orb { animation: pet-orb-pulse 2.4s ease-in-out infinite; }
+html[data-view] .pet-rail strong { font-weight: 620; letter-spacing: -0.01em; color: #0d172a; white-space: nowrap; }
+html[data-view] #pet-state {
+  margin-right: auto; padding: 3px 7px; border-radius: 99px;
+  font-size: 11px; font-weight: 520; color: #3d5278; white-space: nowrap;
+  background: rgba(255, 255, 255, 0.52);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(28, 48, 88, 0.06);
+}
+html[data-view] .pet-rail button {
+  -webkit-app-region: no-drag;
+  display: inline-grid; place-items: center;
+  width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: #364b6e; cursor: pointer;
+  transition: background 0.16s ease, box-shadow 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+html[data-view="stage"] .pet-rail button { width: 28px; height: 28px; border-radius: 9px; }
+html[data-view] .pet-rail button:hover { background: rgba(255, 255, 255, 0.62); border-color: rgba(255, 255, 255, 0.8); color: #0f1d35; }
+html[data-view] .pet-rail button:active { transform: scale(0.93); }
+html[data-view] .pet-rail button:focus-visible { outline: 1.5px solid rgba(66, 133, 244, 0.65); outline-offset: 1px; }
+html[data-view] .pet-rail button[aria-pressed="true"] {
+  color: #1c58d9;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(216, 232, 255, 0.68));
+  border-color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 6px rgba(36, 92, 205, 0.16), inset 0 1px 0 #fff;
+}
+html[data-view] .pet-rail .ui-icon { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.75; pointer-events: none; }
+html[data-view] .pet-strip { height: 38px; justify-content: center; gap: 8px; padding: 0 12px; border-radius: 19px; min-width: 0; max-width: 100%; }
+html[data-view="stage"] .pet-strip { display: none; }
+html[data-view] .pet-route {
+  flex: none; padding: 4px 8px; border-radius: 99px;
+  font-size: 11px; font-weight: 620; letter-spacing: 0.02em; color: #244b9e;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(224, 236, 255, 0.58));
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 3px rgba(36, 75, 158, 0.1), inset 0 1px 0 #fff;
+}
+html[data-view] .pet-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 510; color: #1e2e4a; }
+@keyframes pet-orb-pulse {
+  0%, 100% { box-shadow: 0 0 5px rgba(74, 140, 255, 0.42), inset 0 0.5px 1px #fff; filter: brightness(1); }
+  50% { box-shadow: 0 0 11px 2px rgba(96, 158, 255, 0.82), inset 0 0.5px 1px #fff; filter: brightness(1.14); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-view] .pet-rail button { transition: none; }
+  html[data-view][data-busy="true"] .pet-orb { animation: none; box-shadow: 0 0 9px 1px rgba(82, 148, 255, 0.72), inset 0 0.5px 1px #fff; }
+}
+
+html[data-view] body { margin:0; min-width:0; min-height:100dvh }
+html[data-view] .workspace { padding:8px; margin:0 auto }
+html[data-view] .app-bar,
+html[data-view="mini"] #pet-mini,
+html[data-view="full"] :is(#pet-full,#pet-pin,.pet-strip),
+html[data-view]:not([data-view="full"]) #history-toggle { display:none }
+html[data-view] .pet-rail { cursor:move; border-radius:20px; flex:none }
+html[data-view] .pet-rail button { cursor:pointer; min-height:0 }
+html[data-view="full"] .pet-rail { height:48px; padding-inline:18px; gap:12px; position:sticky; top:6px; z-index:10 }
+html[data-view="full"] .pet-rail strong { font-size:18px }
+html[data-view="full"] .pet-rail button { width:32px;height:32px }
+html[data-view="full"] .pet-rail #history-toggle { display:inline-flex; width:auto }
+html[data-view]:not([data-view="full"]) body { overflow:hidden }
+html[data-view]:not([data-view="full"]) .workspace {
+  height:100dvh;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+html[data-view]:not([data-view="full"]) :is(.archive,.workspace-footer,.connection-warning,.quiet),
+html[data-view]:not([data-view="full"]) .live > :not(.stage,.switch-dock) { display:none }
+html[data-view]:not([data-view="full"]) :is(.dashboard,.live,.stage) {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  flex:1 1 0;
+  min-height:0;
+  padding:0;
+  gap:0;
+}
+html[data-view]:not([data-view="full"]) .workroom {
+  height:auto;
+  min-height:0;
+  flex:1;
+}
+html[data-view]:not([data-view="full"]) .cast { padding:0 3% 10px }
+html[data-view="mini"] .stage {
+  background:none;
+  box-shadow:none;
+  border:0;
+  backdrop-filter:none;
+  overflow:visible;
+}
+html[data-view="mini"] .stage::after,
+html[data-view="mini"] :is(.task-bar,.task-footer,.switch-dock,.actor .nameplate span,.actor-prop) { display:none }
+html[data-view="mini"] .actor-motion { inset:0 0 24px }
+html[data-view="mini"] .cast { padding:0 1% 0 }
+html[data-view="mini"] .actor { height:100%; --body-width:100% }
+html[data-view="mini"] .actor-shadow { bottom:23px; height:8px }
+html[data-view="mini"] .actor .nameplate { min-width:108px; max-width:100%; min-height:0; height:24px; padding:2px 20px 2px 10px }
+html[data-view="mini"] .nameplate strong { font-size:12px; letter-spacing:0 }
+html[data-view="mini"] .pet-options { width:19px; height:20px; right:2px; font-size:13px }
+html[data-view="mini"] .pet-strip { height:32px; flex:none; cursor:pointer; margin:0 12px }
+html[data-view="mini"] .pet-strip:hover { background-color:#ffffff90 }
+html[data-view="stage"] .task-bar { padding:12px 22px 0 }
+html[data-view="stage"] .task-info h2 { font-size:22px; max-height:2.7em; overflow:hidden }
+html[data-view="stage"] .task-footer { padding:6px 14px; margin:0 12px 12px; min-height:54px }
+html[data-view="stage"] .actor-motion { bottom:59px }
+html[data-view="stage"] .actor .nameplate { min-width:186px; padding-block:6px }
+html[data-view="stage"] .switch-dock { margin-top:0 }
+html[data-view="stage"] .active-picker { display:none }
+html[data-view="stage"] .active-switcher { padding-bottom:4px; padding-top:7px }
+html[data-view="stage"] .switcher-item { padding-block:6px }
+@media (prefers-reduced-motion:no-preference) {
+  html[data-view="stage"] .stage { animation:reveal-stage .32s cubic-bezier(.2,.8,.2,1) }
+  html[data-view="mini"] .pet-strip { animation:unfold .32s ease-out }
+  @keyframes reveal-stage { from { opacity:.4; clip-path:inset(7% 4% 0 round 28px) } to { opacity:1; clip-path:inset(0 round 26px) } }
+}
+
+/* Match the host's transparency key only on the optional miniature canvas. */
+html[data-view="mini"][data-clear] body { background:#c3d3ff }
+html[data-view="mini"][data-clear] :is(.aurora,.actor-aura,.actor-shadow) { display:none }
+html[data-view="mini"][data-clear] :is(.actor-body img,.nameplate,.pet-rail,.pet-strip) { filter:none; box-shadow:none }
+html[data-view="mini"][data-clear] .actor-body { cursor:pointer }
+html[data-view="mini"] .actor-motion { top:4px }

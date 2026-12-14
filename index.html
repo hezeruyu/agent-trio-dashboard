@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="src/stage.css">
   <link rel="stylesheet" href="src/glass.css">
   <link rel="stylesheet" href="src/lens.css">
+  <link rel="stylesheet" href="src/companion.css">
   <script defer src="src/demo-history.js"></script>
   <script defer src="src/pet-profiles.js"></script>
   <script defer src="src/pet-interactions.js"></script>
@@ -21,6 +22,7 @@
   <script defer src="src/identity.js"></script>
   <script defer src="src/handoff.js"></script>
   <script defer src="src/window-focus.js"></script>
+  <script defer src="src/companion.js"></script>
   <script defer src="src/stage.js"></script>
 </head>
 <body>
@@ -38,6 +40,14 @@
     <path fill="url(#ice)" opacity=".6" d="M750 1100Q1400 855 1660 564V1100Z"/>
   </svg>
   <div class="workspace">
+    <div id="pet-rail" class="pet-rail" hidden>
+      <i class="pet-orb" aria-hidden="true"></i><strong>Agent Trio</strong><span id="pet-state">待机</span>
+      <button type="button" id="pet-pin" title="悬浮窗置顶" aria-label="悬浮窗置顶" aria-pressed="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3l7 7-4 1-4 5-1 4-8-8 4-1 5-4zM8 16l-5 5"/></svg></button>
+      <button type="button" id="pet-mini" title="收起为迷你窗" aria-label="收起为迷你窗"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v6H3m18 6h-6v6M4 4l5 5m6 6 5 5"/></svg></button>
+      <button type="button" id="pet-full" title="打开完整看板" aria-label="打开完整看板"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 18h6v-6M3 3l7 7m4 4 7 7"/></svg></button>
+      <button type="button" id="pet-menu-open" title="窗口设置" aria-label="窗口设置"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <button type="button" id="pet-hide" title="隐藏到托盘" aria-label="隐藏到托盘"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button>
+    </div>
     <header class="app-bar">
       <span class="brand"><i class="envelope" aria-hidden="true"></i>Agent Trio</span>
       <span class="connection" id="connection" data-mode="connecting">正在连接</span>
@@ -150,6 +160,7 @@
       </aside>
     </main>
 
+    <button hidden type="button" class="pet-strip" id="pet-strip" title="打开完整看板"><span class="pet-route"></span><span class="pet-title"></span></button>
     <footer class="workspace-footer">
       <a href="assets/crosspet/LICENSE.md" target="_blank" rel="noopener">CrossPet 角色授权与署名 <span aria-hidden="true">↗</span></a>
     </footer>
