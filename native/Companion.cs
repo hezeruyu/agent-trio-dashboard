@@ -17,6 +17,10 @@ sealed class Companion : Form {
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int key, ref int value, int length);
+    [StructLayout(LayoutKind.Sequential)]
+    struct Margins { public int left, right, top, bottom; }
+    [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
+    bool backdrop;
 
     readonly WebView2 browser = new WebView2();
     readonly NotifyIcon tray = new NotifyIcon();
@@ -124,11 +128,29 @@ sealed class Companion : Form {
         };
     }
 
+    void ApplyBackdrop(bool enable) {
+        if (enable == backdrop) return;
+        // DWMWA_SYSTEMBACKDROP_TYPE. A rejected attribute (e.g. Windows 10)
+        // leaves the existing WebView background intact.
+        int material = enable ? 3 : 1; // transient window / none
+        if (DwmSetWindowAttribute(Handle,38,ref material,sizeof(int)) != 0) return;
+        var frame = new Margins { left = enable ? -1 : 0 };
+        if (DwmExtendFrameIntoClientArea(Handle,ref frame) != 0) {
+            material = 1;
+            DwmSetWindowAttribute(Handle,38,ref material,sizeof(int));
+            enable = false;
+        }
+        backdrop = enable;
+        BackColor = enable ? Color.Black : Color.FromArgb(218,230,255);
+        Invalidate();
+    }
+
     void ApplyGlass() {
         bool clear = cutout.Checked && view == "mini";
         TransparencyKey = clear ? Color.FromArgb(195,211,255) : Color.Empty;
         Opacity = !clear && translucent.Checked ? .88 : 1;
-        NotifyPage(clear ? "clear" : "glass");
+        ApplyBackdrop(!clear && !translucent.Checked && !SystemInformation.HighContrast);
+        NotifyPage(clear ? "clear" : backdrop ? "acrylic" : "glass");
     }
 
     void LayoutView(string target) {
@@ -213,7 +235,7 @@ sealed class Companion : Form {
                 break;
             case "ready":
                 ready = true;
-            ApplyGlass();
+                ApplyGlass();
                 NotifyPage(automatic ? "resume" : "pause");
                 NotifyPage(pinned ? "pinned" : "unpinned");
                 break;

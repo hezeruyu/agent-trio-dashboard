@@ -45,7 +45,10 @@
     strip.onclick = () => change('full');
     document.querySelector('.workspace-footer a').onclick = event => { event.preventDefault(); post('license'); };
     bridge.addEventListener('message', ({data}) => {
-      if (data === 'clear' || data === 'glass') root.toggleAttribute('data-clear',data === 'clear');
+      if (['clear','glass','acrylic'].includes(data)) {
+        root.toggleAttribute('data-clear',data === 'clear');
+        root.toggleAttribute('data-acrylic',data === 'acrylic');
+      }
       if (data === 'pinned' || data === 'unpinned') byId('pet-pin').setAttribute('aria-pressed',String(data === 'pinned'));
       if (data === 'mini' || data === 'full') change(data);
       if ((data === 'pause' && state.auto) || (data === 'resume' && !state.auto)) change('toggle');

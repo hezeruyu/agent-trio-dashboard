@@ -1,6 +1,10 @@
 # Agent Trio · 交接现场
 
-看板显示 Codex、ZCode 和 Antigravity 之间的双向派单与续接。舞台在交接时只显示当前参与者，空闲时保留最近出场的角色。已回报、失败和中断的任务可在历史记录展开。三方《一息之间》示例随项目提供，双击 `index.html` 可离线查看。
+看板显示 Codex、ZCode 和 Antigravity 之间的双向派单与续接。舞台在交接时只显示当前参与者，空闲时三位一起待机。已回报、失败和中断的任务可在历史记录展开。三方《一息之间》示例随项目提供，双击 `index.html` 可离线查看。
+
+**Windows 快速开始**　安装 Node.js 24 x64 后，解压可信的 Dashboard 发行包，双击 `Open-Dashboard.cmd`。首次运行会说明本机监控范围，输入 Y 启用。新版 Skill 的真实派单可唤起窗口。只想看角色时也可以直接打开 `index.html`，无需安装 CrossPet 或登录任何客户端。
+
+**更新**　拿到新版本后退出旧托盘窗口，双击新目录的同一入口。启动器自动对比本地源码与已安装版本，同步有变化的看板，保留任务历史和 Skill 路由。源码相同时直接核验并打开已有副本。启动器不拉取 GitHub 更新。Windows 及 WebView2 环境要求见下方原生悬浮窗说明。
 
 桌面看板把当前任务放在左侧。多单并行时，点击舞台下方的任务卡，或聚焦后用方向键切换。右上角的「历史记录」可收起侧栏，再次展开时保留搜索与筛选。历史条目展示任务标题、派单方向、模型来源和回复摘要，展开可看完整记录。
 
@@ -148,6 +152,10 @@ node .\agent-trio-dashboard\tools\live-server.mjs --dispatch-root 'C:\Projects\M
 
 全员待机时，完整看板和迷你窗都会显示 GPT、ZCode 的角色（默认 DeepSeek）和 Gemini。派单和回报期间只显示参与者，最后一单回报结束后三位自动归队。待机展示不会调用模型。
 
+三位空闲时会一起看书、互相招呼、接力打盹。右键角色选「叫上伙伴」可提前触发下一次互动。摸头时邻座会看过来，连续点击不会让她反复回应。睡着、贴边、拖动或正在回应的角色会优先保留手动状态。派单立即打断待机互动，隐藏页面或启用「减少动态效果」会暂停集体动作。
+
+原生窗口会尝试使用 [Windows 系统背景材质](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type)。系统不支持时保留页面玻璃效果。迷你窗透明背景和半透明窗口选项优先。
+
 点击角色摸头。右键角色或点名牌上的「⋯」可以戳她、打招呼或让她休息。待机时把她拖到舞台边缘，鼠标靠近时她会探头。拖动过快会让她晕眩或闹别扭，摸头可以哄她。收到派单时，角色动作会切换到任务状态。
 
 ## 本机使用
@@ -188,7 +196,7 @@ node tools/dispatch.mjs --title "检查项目说明" --prompt-file task.txt --pe
 
 舞台以原 CrossPet 立绘分层切换，搭配眨眼、角色身体的关键帧、状态道具和双向飞信。动作设计参照 CrossPet 1.4.2 的 [姿态切换](https://raw.githubusercontent.com/lokicorvus/crosspet/v1.4.2/app/web/index.html)与[状态特效](https://raw.githubusercontent.com/lokicorvus/crosspet/v1.4.2/app/web/effects.js)。
 
-GPT 白龙、DeepSeek 大肥鱼和 Gemini 娘立绘取自 [CrossPet 1.4.2](https://github.com/lokicorvus/crosspet/releases/tag/v1.4.2)。角色素材采用 CC BY-NC-SA 4.0，各角色的原作者、设定来源及完整授权见 [CrossPet 角色授权与署名](assets/crosspet/LICENSE.md)。
+角色立绘和互动台词来自 [CrossPet 1.4.2](https://github.com/lokicorvus/crosspet/releases/tag/v1.4.2) 和本机 CrossPet 1.4.3。后者提供 Gemini 的待机、工作、互动姿势和台词，GPT 的检索、执行和写作姿势，以及 Kimi 和 MiniMax 素材。沿用原始 WebP，按看板状态编排，台词选取自各自角色配置。角色素材和衍生部分采用 CC BY-NC-SA 4.0，各角色的原作者、设定来源及完整授权见 [CrossPet 角色授权与署名](assets/crosspet/LICENSE.md)。折射效果使用 [Nordify CSS Liquid Glass](https://github.com/nordify/css-liquid-glass)，MIT 声明保留在源文件中。
 
 ## Windows 候选版验证
 

@@ -10,6 +10,8 @@ import {tmpdir} from 'node:os';
 const sdk = 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg';
 const checksum = 'ef128016dd1e51c59178c827ed5b8aa3322c57afa8675d930f8109505542ad74';
 const valid = file => existsSync(file) && createHash('sha256').update(readFileSync(file)).digest('hex') === checksum;
+export const nativeFiles = ['Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll',
+  'WebView2Loader.dll','LICENSE.txt','NOTICE.txt','TrioCompanion.exe'];
 
 export function buildNative() {
   if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('原生悬浮窗需要 Windows x64。');
@@ -32,7 +34,7 @@ export function buildNative() {
     const exe = 'TrioCompanion.exe';
     run(compiler,['/nologo','/target:winexe','/platform:x64','/codepage:65001','/optimize+',
       '/out:'+exe,...names.slice(0,2).map(p=>'/r:'+join(base,p)),resolve(import.meta.dirname,'../native/Companion.cs')]);
-    return [...names,exe].map(p=>({name:'native/'+p.split('/').at(-1),bytes:readFileSync(join(base,p))}));
+    return [...names,exe].map((p,i)=>({name:'native/'+nativeFiles[i],bytes:readFileSync(join(base,p))}));
   } finally {
     rmSync(base,{recursive:true,force:true,maxRetries:3});
   }

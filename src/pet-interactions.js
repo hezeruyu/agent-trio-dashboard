@@ -36,12 +36,12 @@
     return 'greet_night';
   }
 
-  window.attachCrossPet = ({ shell, room, character, profile, draw }) => {
+  window.attachCrossPet = ({ shell, room, character, profile, draw, company, agent }) => {
     const body = shell.querySelector('.actor-body');
     const button = shell.querySelector('.pet-options');
     const speech = shell.querySelector('.pet-speech');
     const owner = { button };
-    const restingActions = ['hum', 'stretch', 'yawn', ...['eat', 'swim', 'slack', 'filming', 'conduct'].filter((name) => profile.lines[name])];
+    const restingActions = ['hum', 'stretch', 'yawn', ...['eat', 'swim', 'slack', 'filming', 'conduct', 'float'].filter((name) => profile.lines[name])];
     let idle;
     let edge = '';
     let sleeping = false;
@@ -51,6 +51,8 @@
     let responseTimer;
     let idleTimer;
     let gesture;
+    let together = false;
+    let napping = false;
     let swallowClick = false;
     let offset = { x: 0, y: 0 };
 
@@ -79,16 +81,16 @@
 
     function scheduleIdle() {
       clearTimeout(idleTimer);
-      if (!idle || sleeping || sulking || edge) return;
+      if (!idle || sleeping || sulking || edge || together) return;
       idleTimer = setTimeout(() => {
-        if (gesture || document.visibilityState !== 'visible' || menuOwner === owner) {
+        if (gesture || document.visibilityState !== 'visible' || menuOwner || company.active()) {
           scheduleIdle();
         } else if (Date.now() - lastTouched >= 600000) {
           sleeping = true;
           resting();
-        } else {
+        } else if (company.allowSolo()) {
           react(pick(restingActions), '', 2300);
-        }
+        } else scheduleIdle();
       }, 18000 + Math.random() * 12000);
     }
 
@@ -106,6 +108,7 @@
     }
 
     function touch() {
+      company.interrupt();
       lastTouched = Date.now();
     }
 
@@ -122,9 +125,11 @@
     }
 
     function pat() {
+      const drowsy = napping;
       touch();
       if (edge) unpin();
-      if (sleeping) return wake();
+      if (idle) company.notice(agent);
+      if (sleeping || drowsy) return wake();
       if (sulking && ++coax >= 3) {
         sulking = false;
         react('forgiven');
@@ -152,6 +157,7 @@
       if (menuOwner === owner && !menu.hidden) return closeMenu(true);
       closeMenu();
       touch();
+      const invite = company.canInvite();
       menuOwner = owner;
       button.setAttribute('aria-expanded', 'true');
       const actions = [
@@ -160,6 +166,7 @@
         ['打个招呼', () => { if (sleeping) wake(); else react(greetPose()); }],
       ];
       if (idle) {
+        if (invite) actions.push(['叫上伙伴', company.invite]);
         actions.push([sleeping ? '叫醒她' : '让她休息', toggleSleep]);
         if (edge) actions.push(['回到舞台', () => { unpin(); scheduleIdle(); }]);
       }
@@ -205,6 +212,7 @@
       const dy = event.clientY - gesture.y;
       if (!gesture.moved && Math.hypot(dx, dy) < 8) return;
       if (!gesture.moved) {
+        company.interrupt();
         gesture.moved = true;
         edge = '';
         sleeping = false;
@@ -271,11 +279,28 @@
     body.addEventListener('pointerleave', () => { if (edge && !gesture) resting(); });
 
     return {
+      available() {
+        return idle && !sleeping && !sulking && !edge && !gesture && !menuOwner &&
+          !shell.dataset.reaction && !offset.x && !offset.y;
+      },
+      join(name, label) {
+        clearTimeout(idleTimer);
+        together = true;
+        napping = name === 'sleeping';
+        draw(name, label);
+      },
+      leave() {
+        if (!together) return;
+        together = false;
+        napping = false;
+        resting();
+        scheduleIdle();
+      },
       setIdle(value) {
         if (idle === value) return;
         idle = value;
         if (idle) {
-          touch();
+          lastTouched = Date.now();
           resting();
           scheduleIdle();
           return;

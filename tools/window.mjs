@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { buildNative } from './build-native.mjs';
+import { buildNative, nativeFiles } from './build-native.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
@@ -16,7 +16,7 @@ export function edgePath(env = process.env) {
     .map(base => join(base,'Microsoft','Edge','Application','msedge.exe')).find(p => existsSync(p));
 }
 
-function bundle(native) {
+function bundle(native, installed = null) {
   const files = ['index.html', ...tools.map(name => 'tools/' + name)];
   for (const folder of ['src','assets']) {
     for (const path of readdirSync(join(root,folder), {recursive:true})) {
@@ -33,12 +33,37 @@ function bundle(native) {
     return {name,bytes};
   });
   if (native) {
-    for (const item of buildNative()) {
+    const source = digest.copy().update(readFileSync(join(root,'native','Companion.cs'))).digest('hex');
+    const stamp = {name:'native/source.sha256',bytes:Buffer.from(source)};
+    if (installed) {
+      const dir = join(installed,'native');
+      if (!lstatSync(dir,{throwIfNoEntry:false})?.isDirectory()) return null;
+      const path = join(installed,stamp.name);
+      if (!lstatSync(path,{throwIfNoEntry:false})?.isFile() || !stamp.bytes.equals(readFileSync(path))) return null;
+    }
+    const parts = installed ? nativeFiles.map(file => {
+      const path = join(installed,'native',file);
+      if (!lstatSync(path,{throwIfNoEntry:false})?.isFile()) throw Error('本机看板组件不完整。');
+      return {name:'native/'+file,bytes:readFileSync(path)};
+    }) : buildNative();
+    for (const item of [stamp,...parts]) {
       digest.update(item.name + '\0' + item.bytes.length + '\0').update(item.bytes);
       data.push(item);
     }
   }
   return {version:digest.digest('hex'),data};
+}
+
+export function isCurrent(info) {
+  if (info.invalid || !info.entry || !info.enabled) return false;
+  const dir = join(info.root,info.version);
+  const current = bundle(true,dir);
+  if (!current) return false;
+  if (current.version !== info.version || !current.data.every(({name,bytes}) => {
+    const path = join(dir,name);
+    return lstatSync(path,{throwIfNoEntry:false})?.isFile() && readFileSync(path).equals(bytes);
+  })) throw Error('本机看板副本已变化，请检查后再打开。');
+  return true;
 }
 
 // Copy only the reviewed application, never logs, user profiles or a checkout path.

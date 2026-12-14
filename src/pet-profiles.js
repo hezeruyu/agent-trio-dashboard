@@ -1,5 +1,106 @@
-// CrossPet 1.4.2, Kimi and MiniMax 1.4.3. See assets/crosspet/LICENSE.md.
+// CrossPet 1.4.2, Gemini, Kimi and MiniMax 1.4.3. See assets/crosspet/LICENSE.md.
 window.crossPetProfiles = {
+  "gemini": {
+    "poke": "surprised",
+    "lines": {
+      "annoyed": [
+        "……喵？别晃嘛。",
+        "（尾巴甩来甩去）"
+      ],
+      "coaxed": [
+        "……咕噜咕噜。（不是在开心！）",
+        "再摸一下喵……"
+      ],
+      "delegating": [
+        "交给分身喵"
+      ],
+      "dizzy": [
+        "喵呜呜……晕了……",
+        "别晃了喵！"
+      ],
+      "forgiven": [
+        "好啦，原谅你喵～",
+        "蹭蹭～"
+      ],
+      "greet_afternoon": [
+        "下午好～毛线团是我的了！",
+        "有点无聊……来点好玩的任务吧喵"
+      ],
+      "greet_dawn": [
+        "喵……这个点连猫都困了",
+        "凌晨的键盘声，我最喜欢了"
+      ],
+      "greet_evening": [
+        "晚上好！星星出来了✦",
+        "天黑了，猫猫精神起来了～"
+      ],
+      "greet_morning": [
+        "喵～早安！",
+        "早上好！今天要做点有趣的吗？"
+      ],
+      "greet_night": [
+        "深夜了喵……我还精神得很！",
+        "夜猫子组合，启动！"
+      ],
+      "greet_noon": [
+        "午饭吃鱼吗？喵！",
+        "中午啦～鲷鱼烧好香"
+      ],
+      "hum": [
+        "♪ 喵喵喵～"
+      ],
+      "oops": [
+        "喵呜…出错了",
+        "尾巴打结了喵"
+      ],
+      "pat": [
+        "呼噜呼噜…",
+        "再摸一下喵"
+      ],
+      "puffed": [
+        "画笔都晃掉了喵！",
+        "哼喵！"
+      ],
+      "reading": [
+        "翻翻看喵"
+      ],
+      "redhot": [
+        "哈——！（炸毛）",
+        "再晃就挠你喵！"
+      ],
+      "running": [
+        "冲呀！"
+      ],
+      "sleeping": [
+        "Zzz…喵…"
+      ],
+      "stretch": [
+        "伸——懒——腰——"
+      ],
+      "sulk": [
+        "……喵。",
+        "不理你了喵。"
+      ],
+      "surprised": [
+        "喵！？"
+      ],
+      "thinking": [
+        "让我想想喵…",
+        "嗯…两个答案都不错喵"
+      ],
+      "writing": [
+        "写写写～"
+      ],
+      "yawn": [
+        "哈——啊喵"
+      ],
+      "float": [
+        "反——重——力——喵～",
+        "飘起来啦～",
+        "（在空中翻了个身）"
+      ]
+    }
+  },
   "gpt": {
     "poke": "surprised",
     "lines": {

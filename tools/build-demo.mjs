@@ -306,7 +306,10 @@ for (const art of ['gpt', 'deepseek', 'gemini', 'kimi', 'minimax']) {
     'delegating',
     'reading',
     'pat', 'surprised', 'writing', 'running', 'conduct', 'filming',
-    'oops',
+    'oops', 'hum', 'yawn', 'sleeping', 'stretch', 'swim', 'slack', 'eat', 'float',
+    'annoyed', 'puffed', 'redhot', 'sulk', 'coaxed', 'forgiven', 'pout',
+    'edge_left', 'edge_left_peek', 'edge_right', 'edge_right_peek',
+    'greet_dawn', 'greet_morning', 'greet_noon', 'greet_afternoon', 'greet_evening', 'greet_night',
   ]) {
     const file = 'assets/crosspet/' + art + '/' + pose + '.webp';
     try {

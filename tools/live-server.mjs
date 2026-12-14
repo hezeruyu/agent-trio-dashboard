@@ -41,7 +41,7 @@ const uiFiles = new Set([
   'src/archive-panel.js', 'src/demo-history.js', 'src/job-tools.js',
   'src/speech.js', 'src/speech.css',
   'src/ensemble.js', 'src/ensemble.css', 'src/nordify-glass.css', 'src/nordify-glass.js', 'src/material.js',
-  'src/identity.js', 'src/pet-interactions.js', 'src/pet-profiles.js', 'src/thread-data.js', 'src/workflow.js',
+  'src/identity.js', 'src/pet-interactions.js', 'src/pet-profiles.js', 'src/company.js', 'src/thread-data.js', 'src/workflow.js',
 ]);
 export function isUiFile(relative) {
   return uiFiles.has(relative) || /^assets\/crosspet\/(?:gpt|gemini|deepseek|kimi|minimax)\/[a-z0-9_-]+\.webp$/.test(relative);

@@ -13,16 +13,7 @@
   const statusLabels = {
     cancelled: '已取消', queued: '已派单', running: '执行中', completed: '已回报', failed: '执行失败', interrupted: '执行中断',
   };
-  const poses = {
-    gemini: { ready: 'listening', toss: 'listening', cheer: 'happy', thinking: 'searching',
-      pat: 'happy', surprised: 'listening', reading: 'searching', searching: 'searching' },
-    codex: { searching: 'thinking', writing: 'reading', running: 'thinking', wait: 'idle', ready: 'listening', toss: 'delegating', cheer: 'happy', trouble: 'oops' },
-    zcode: {
-      wait: 'idle', ready: 'listening', thinking: 'thinking', reading: 'reading',
-      searching: 'searching', writing: 'writing', running: 'running',
-      toss: 'delegating', cheer: 'happy', trouble: 'oops',
-    },
-  };
+  const poses = {wait:'idle', ready:'listening', toss:'delegating', cheer:'happy', trouble:'oops'};
   const connectionLabels = {
     connecting: '正在连接',
     indexing: '正在读取',
@@ -52,8 +43,7 @@
   const active = (run) => run.status === 'queued' || run.status === 'running';
   const routeLabel = (from, to) => agents[from].name + ' → ' + agents[to].name;
   const artPath = (family, pose) => {
-    const agent = family === 'gpt' ? 'codex' : family === 'gemini' ? 'gemini' : 'zcode';
-    const image = poses[agent][pose] ?? (agent === 'gemini' ? 'idle' : pose);
+    const image = poses[pose] ?? pose;
     const folder = 'assets/crosspet/' + family + '/';
     const url=folder+image+'.webp';
     const art=window.trioBundledArt;
@@ -83,6 +73,7 @@
   let pickerKey = '';
   let historyKey = null;
   const actors = new Map();
+  const company = window.trioCompany.mount(actors, motionPreference);
   // One measurement per hovered control and surface, even during fast mouse moves.
   let highlightFrame, pointer;
   document.addEventListener('pointermove', event => {
@@ -140,7 +131,7 @@
     }
     if (art !== 'gemini') shell.querySelector('.blink').src = artPath(art, 'idle-blink');
     actor.pet = window.attachCrossPet({
-      shell, room: elements.workroom, character,
+      shell, room: elements.workroom, character, company, agent,
       profile: window.crossPetProfiles[art] ?? { poke: 'surprised', lines: {} },
       draw: (name, label) => pose(actor, name, label),
     });
@@ -569,6 +560,7 @@
       if (stale) clearCue();
     }
     const run = cue && cue.kind !== 'dispatch' ? cue.run : current;
+    if (run) company.setIdle(false);
     renderFamily(run);
     renderQueue(run);
     renderRelay(run);
@@ -615,10 +607,7 @@
       return actor;
     });
     if (lineup.length !== elements.cast.children.length || lineup.some((actor, i) => elements.cast.children[i] !== actor.shell)) {
-      for (const actor of actors.values()) if (!lineup.includes(actor)) actor.pet.destroy();
-      actors.clear();
-      for (const actor of lineup) actors.set(actor.agent, actor);
-      elements.cast.replaceChildren(...lineup.map(actor => actor.shell));
+      window.trioCompany.changeCast(elements.cast, actors, lineup, motionPreference);
     }
     if (stageId !== run?.id || !run || !active(run)) stopNotice.hidden = true;
     stageId = run?.id ?? null;
@@ -666,7 +655,7 @@
     }
     // Offline demonstrations have no polling clock to expire old activity.
     if (Number.isFinite(nextExpiry)) expiry = setTimeout(renderScene, Math.max(1, nextExpiry - Date.now()));
-    if (!run) return;
+    if (!run) return company.setIdle(true);
 
     const returning = phase?.kind === 'return';
     const status = cancelling && active(run) ? '正在取消'
