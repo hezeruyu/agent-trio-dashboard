@@ -890,6 +890,7 @@ export function createLiveStore(options = {}) {
         status,
         requestedModel: run.dispatch.requestedModel,
         modelId,
+        modelSource: run.result?.modelId ? run.result.modelSource : modelId ? 'reported' : null,
         sessionId,
         activity,
         startedAt: run.process?.at ?? null,

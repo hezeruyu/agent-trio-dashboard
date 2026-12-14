@@ -41,7 +41,7 @@
     const button = shell.querySelector('.pet-options');
     const speech = shell.querySelector('.pet-speech');
     const owner = { button };
-    const restingActions = ['hum', 'stretch', 'yawn', ...['eat', 'swim', 'slack'].filter((name) => profile.lines[name])];
+    const restingActions = ['hum', 'stretch', 'yawn', ...['eat', 'swim', 'slack', 'filming', 'conduct'].filter((name) => profile.lines[name])];
     let idle;
     let edge = '';
     let sleeping = false;

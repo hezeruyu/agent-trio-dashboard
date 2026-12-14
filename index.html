@@ -16,6 +16,7 @@
   <script defer src="src/thread-data.js"></script>
   <script defer src="src/activity.js"></script>
   <script defer src="src/composer.js"></script>
+  <script defer src="src/identity.js"></script>
   <script defer src="src/stage.js"></script>
 </head>
 <body>
@@ -36,7 +37,7 @@
         <header class="section-heading">
           <h1 id="live-heading">交接现场</h1>
           <label class="active-picker" id="active-picker" hidden>
-            <span>进行中</span>
+            <span id="active-summary" aria-hidden="true"></span>
             <select id="active-run" aria-label="切换进行中的任务"></select>
           </label>
         </header>
@@ -271,7 +272,7 @@
       </div>
       <div class="actor-prop" aria-hidden="true"><i></i><i></i><i></i></div>
       <p class="pet-speech" role="status" hidden></p>
-      <div class="nameplate"><strong></strong><span></span><button class="pet-options" type="button" aria-expanded="false">⋯</button></div>
+      <div class="nameplate"><strong></strong><span><b></b><em></em></span><button class="pet-options" type="button" aria-expanded="false">⋯</button></div>
     </section>
   </template>
 </body>

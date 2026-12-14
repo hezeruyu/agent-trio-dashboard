@@ -1,11 +1,8 @@
 (() => {
   'use strict';
 
-  const agents = {
-    gemini: { name: 'Antigravity', art: 'gemini', character: 'Gemini 娘' },
-    codex: { name: 'Codex', art: 'gpt', character: 'GPT 白龙' },
-    zcode: { name: 'ZCode', art: 'deepseek', character: 'DeepSeek 大肥鱼' },
-  };
+  const agents = { gemini:{name:'Antigravity'}, codex:{name:'Codex'}, zcode:{name:'ZCode'} };
+  const {identify, participant} = window.trioIdentity;
   const statusLabels = {
     cancelled: '已取消', queued: '已派单', running: '执行中', completed: '已回报', failed: '执行失败', interrupted: '执行中断',
   };
@@ -47,9 +44,10 @@
   };
   const active = (run) => run.status === 'queued' || run.status === 'running';
   const routeLabel = (from, to) => agents[from].name + ' → ' + agents[to].name;
-  const artPath = (agent, pose) => {
+  const artPath = (family, pose) => {
+    const agent = family === 'gpt' ? 'codex' : family === 'gemini' ? 'gemini' : 'zcode';
     const image = poses[agent][pose] ?? (agent === 'gemini' ? 'idle' : pose);
-    const folder = 'assets/crosspet/' + agents[agent].art + '/';
+    const folder = 'assets/crosspet/' + family + '/';
     const url=folder+image+'.webp';
     const art=window.trioBundledArt;
     return art ? art[url] ?? art[folder+'idle.webp'] : url;
@@ -87,25 +85,33 @@
     text(byId('quiet-message'), emptyStates[mode][1]);
   }
 
-  function makeActor(agent) {
+  function makeActor(agent, identity) {
     const shell = byId('actor-template').content.firstElementChild.cloneNode(true);
+    const {art, character} = identity;
     shell.dataset.agent = agent;
-    shell.title = agents[agent].character;
-    shell.querySelector('strong').textContent = agents[agent].name;
-    shell.querySelector('.blink').src = artPath(agent, 'idle-blink');
-    const actor = { agent, shell, frames: shell.querySelectorAll('.pose'), caption: shell.querySelector('.nameplate span'), frame: 0 };
+    shell.dataset.art = art;
+    shell.querySelector('.nameplate b').textContent = agents[agent].name;
+    const actor = {agent, art, shell, frames:shell.querySelectorAll('.pose'), caption:shell.querySelector('.nameplate em'), frame:0};
+    if (art === 'unknown') {
+      shell.querySelector('.pet-options').hidden = true;
+      shell.querySelector('.actor-body').hidden = true;
+      shell.querySelector('.actor-motion').append(node('i','envelope'));
+      actor.pet = {setIdle() {}, destroy() {}};
+      return actor;
+    }
+    if (art !== 'gemini') shell.querySelector('.blink').src = artPath(art, 'idle-blink');
     actor.pet = window.attachCrossPet({
-      shell, room: elements.workroom, character: agents[agent].character,
-      profile: window.crossPetProfiles[agents[agent].art] ?? { poke: 'surprised', lines: {} },
+      shell, room: elements.workroom, character,
+      profile: window.crossPetProfiles[art] ?? { poke: 'surprised', lines: {} },
       draw: (name, label) => pose(actor, name, label),
     });
     return actor;
   }
 
   function pose(actor, name, label) {
-    if (actor.shell.dataset.pose !== name) {
+    if (actor.art !== 'unknown' && actor.shell.dataset.pose !== name) {
       const next = actor.frames[1 - actor.frame];
-      const source = artPath(actor.agent, name);
+      const source = artPath(actor.art, name);
       next.setAttribute('src', source);
       next.classList.add('on');
       actor.frames[actor.frame].classList.remove('on');
@@ -151,6 +157,7 @@
     const key = JSON.stringify(runs.map(({ id, title }) => [id, title]));
     if (pickerKey !== key) {
       elements.select.replaceChildren(...runs.map((item) => new Option(item.title + ' · ' + routeLabel(item.from, item.to), item.id)));
+      text(byId('active-summary'), runs.length + ' 项任务 · 切换');
       pickerKey = key;
     }
     elements.picker.hidden = runs.length < 2;
@@ -359,12 +366,24 @@
     elements.taskFooter.hidden = !run;
     elements.workroom.dataset.idle = String(!run);
     if (run) participants = [run.from, run.to];
-    if (participants.join() !== [...actors.keys()].join()) {
-      for (const [agent, actor] of actors) if (!participants.includes(agent)) actor.pet.destroy();
-      const lineup = participants.map((agent) => actors.get(agent) ?? makeActor(agent));
+    const lineup = participants.map(agent => {
+      const identity = participant(agent, run, snapshot?.runs ?? []);
+      const current = actors.get(agent);
+      const actor = current?.art === identity.art ? current : makeActor(agent, identity);
+      const requested = identity.source === '请求模型';
+      const label = actor.shell.querySelector('strong');
+      text(label, (requested ? '请求 · ' : '') + identity.name);
+      const harness = actor.shell.querySelector('.nameplate b');
+      harness.hidden = !run;
+      harness.setAttribute('aria-label', '执行客户端 ' + agents[agent].name);
+      actor.shell.title = agents[agent].name + ' · ' + identity.detail;
+      return actor;
+    });
+    if (lineup.some((actor, i) => elements.cast.children[i] !== actor.shell)) {
+      for (const actor of actors.values()) if (!lineup.includes(actor)) actor.pet.destroy();
       actors.clear();
       for (const actor of lineup) actors.set(actor.agent, actor);
-      elements.cast.replaceChildren(...lineup.map((actor) => actor.shell));
+      elements.cast.replaceChildren(...lineup.map(actor => actor.shell));
     }
     if (stageId !== run?.id || !run || !active(run)) stopNotice.hidden = true;
     stageId = run?.id ?? null;
@@ -377,7 +396,11 @@
     stopButton.hidden = !run || !active(run) || !(run.cancellable || cancelling);
     stopButton.disabled = Boolean(cancelling);
     text(stopButton, cancelling ? '取消请求中…' : '取消任务');
-    for (const actor of actors.values()) actor.pet.setIdle(!run);
+    for (const actor of actors.values()) {
+      actor.pet.setIdle(!run);
+      actor.shell.toggleAttribute('data-working', run?.status === 'running' && actor.agent === run.to &&
+        !(cue?.kind === 'dispatch' && !cue.landed));
+    }
     if (!run) return;
 
     const phase = cue?.run.id === run.id ? cue : null;
@@ -389,7 +412,7 @@
     const statusElement = byId('task-status');
     statusElement.dataset.state = run.status;
     text(statusElement, status);
-    text(byId('task-model'), run.modelId ? run.modelId : run.requestedModel ? '请求模型 · ' + run.requestedModel : '');
+    text(byId('task-model'), identify(run).detail);
 
     const sender = actors.get(run.from);
     const worker = actors.get(run.to);
@@ -440,21 +463,27 @@
     const room = elements.workroom.getBoundingClientRect();
     const origin = actors.get(isReturn ? phase.run.to : phase.run.from).shell.querySelector('.actor-motion').getBoundingClientRect();
     const destination = actors.get(isReturn ? phase.run.from : phase.run.to).shell.querySelector('.actor-motion').getBoundingClientRect();
+    if (!room.width || !room.height) return deliver(phase);
     const direction = isReturn ? -1 : 1;
     const x1 = origin.left - room.left + origin.width * (.5 + direction * .18);
     const x2 = destination.left - room.left + destination.width * (.5 - direction * .14);
-    const y = origin.top - room.top + origin.height * .58;
-    const height = Math.min(76, room.height * .22);
-    const at = (x, y, angle, scale) => 'translate(' + (x - 23) + 'px,' + (y - 16) + 'px) rotate(' + angle + 'deg) scale(' + scale + ')';
+    // Keep the arc anchored inside the stage if it resizes during a handoff.
+    const y = Math.min(room.height * .55, origin.top - room.top + origin.height * .59);
+    const height = Math.min(96, room.height * .23);
+    const at = (x, y, angle, scale) => ({
+      left: (x / room.width * 100) + '%',
+      top: (y / room.height * 100) + '%',
+      transform: 'translate(-50%, -50%) rotate(' + angle + 'deg) scale(' + scale + ')',
+    });
 
     const envelope = node('i', 'envelope' + (isReturn ? ' returning' : ''));
     elements.flight.replaceChildren(envelope);
     phase.flight = envelope.animate([
-      { transform: at(x1 - direction * 7, y + 9, -direction * 18, .65), opacity: 0 },
-      { transform: at(x1, y, -direction * 12, 1), opacity: 1, offset: .18 },
-      { transform: at((x1 + x2) / 2, y - height, direction * 14, 1.16), opacity: 1, offset: .55 },
-      { transform: at(x2, y - 9, direction * 8, .94), opacity: 1, offset: .9 },
-      { transform: at(x2, y + 3, 0, .67), opacity: 0 },
+      { ...at(x1 - direction * 7, y + 9, -direction * 18, .65), opacity: 0 },
+      { ...at(x1, y, -direction * 12, 1), opacity: 1, offset: .18 },
+      { ...at((x1 + x2) / 2, y - height, direction * 14, 1.16), opacity: 1, offset: .55 },
+      { ...at(x2, y - 9, direction * 8, .94), opacity: 1, offset: .9 },
+      { ...at(x2, y + 3, 0, .67), opacity: 0 },
     ], { duration: 820, easing: 'ease-in-out', fill: 'both' });
     phase.flight.finished.then(() => {
       envelope.remove();
@@ -489,6 +518,12 @@
     if (run.flow) meta.append(node('span','chip',run.flow.step+'/3 · '+workflow.presets[run.flow.kind].steps[run.flow.step-1]));
     if (run.metadataOnly) meta.append(node('span','chip','仅记录'));
     if (run.command === 'resume') meta.append(node('span', 'chip', '续接'));
+    if (run.modelId || run.requestedModel) {
+      const model = identify(run);
+      const badge = node('span','entry-model', (model.source === '请求模型' ? '请求 · ' : '') + model.name);
+      badge.title = model.detail;
+      meta.append(badge);
+    }
     summary.append(meta, node('span', 'entry-title', run.title));
     const reply = run.response || run.error;
     if (reply) summary.append(node('span', 'entry-preview', reply.slice(0, 170)));
@@ -502,7 +537,7 @@
       const dateLine = node('p', 'entry-date');
       dateLine.append(time);
       if (run.response) dateLine.append(' · ' + routeLabel(run.to, run.from));
-      if (run.modelId) dateLine.append(' · ' + run.modelId);
+      if (run.modelId || run.requestedModel) dateLine.append(' · ' + identify(run).detail);
       content.append(dateLine);
     }
     if (run.parentId) {

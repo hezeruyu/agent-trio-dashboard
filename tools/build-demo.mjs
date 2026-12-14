@@ -25,7 +25,7 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
     timeline: [{ phase: 'session', at: new Date(now - (i + 2) * 60000 + 1000).toISOString() }],
     command: i === 4 ? 'resume' : 'exec',
     at: new Date(now - (i + 2) * 60000).toISOString(),
-    requestedModel: '模拟模型',
+    requestedModel: {zcode:'deepseek-v4.1-flash',codex:'gpt-6.2-sol',gemini:'gemini'}[to],
     activity: { kind: 'process' },
     cancellable: true,
     status: 'running',
@@ -36,7 +36,7 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
     Object.assign(r, {
       cancellable: false,
       status: 'completed',
-      modelId: ['模拟 A', '模拟 B'][i % 2],
+      modelId: r.requestedModel, modelSource: 'requested',
       permissionMode: r.to === 'codex' ? 'full-access' : 'plan',
       durationMs: 2800 + i * 300,
       usage: { inputTokens: 320 + i * 20, outputTokens: 56 + i * 12 },
@@ -118,7 +118,7 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
       handoffOf: job.handoffOf,
       from: job.from,
       to: job.target,
-      requestedModel: job.model || '模拟模型',
+      requestedModel: job.model || {zcode:'deepseek-v4.1-flash',codex:'gpt-6.2-sol',gemini:'gemini'}[job.target],
       title: job.title,
       command: 'exec',
       timeoutSeconds: job.timeout, idleTimeoutSeconds: job.idleTimeout,
@@ -151,7 +151,7 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
       Object.assign(r, {
         cancellable: false,
         status: 'completed',
-        modelId: r.requestedModel,
+        modelId: r.requestedModel, modelSource: 'requested',
         durationMs: r.startedAt ? Date.now() - Date.parse(r.startedAt) : 0,
         response: r.metadataOnly ? '' : '模拟回报 · ' + r.title + '。本次演示没有调用模型或修改文件。',
       });
@@ -221,7 +221,7 @@ let html = read('index.html')
       '</pre></details>'
   );
 const assets = {};
-for (const art of ['gpt', 'deepseek', 'gemini']) {
+for (const art of ['gpt', 'deepseek', 'gemini', 'kimi', 'minimax']) {
   for (const pose of [
     'idle',
     'idle-blink',
@@ -231,7 +231,7 @@ for (const art of ['gpt', 'deepseek', 'gemini']) {
     'searching',
     'delegating',
     'reading',
-    'pat',
+    'pat', 'surprised', 'writing', 'running', 'conduct', 'filming',
     'oops',
   ]) {
     const file = 'assets/crosspet/' + art + '/' + pose + '.webp';

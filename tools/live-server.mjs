@@ -39,10 +39,10 @@ const uiFiles = new Set([
   'index.html', 'assets/crosspet/LICENSE.md', 'assets/stage/workroom.png',
   'src/stage.css', 'src/stage.js', 'src/composer.js', 'src/activity.js', 'src/archive-data.js',
   'src/archive-panel.js', 'src/demo-history.js', 'src/job-tools.js',
-  'src/pet-interactions.js', 'src/pet-profiles.js', 'src/thread-data.js', 'src/workflow.js',
+  'src/identity.js', 'src/pet-interactions.js', 'src/pet-profiles.js', 'src/thread-data.js', 'src/workflow.js',
 ]);
 export function isUiFile(relative) {
-  return uiFiles.has(relative) || /^assets\/crosspet\/(?:gpt|gemini|deepseek)\/[a-z0-9_-]+\.webp$/.test(relative);
+  return uiFiles.has(relative) || /^assets\/crosspet\/(?:gpt|gemini|deepseek|kimi|minimax)\/[a-z0-9_-]+\.webp$/.test(relative);
 }
 
 function usage() {

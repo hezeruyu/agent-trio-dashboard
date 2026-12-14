@@ -47,6 +47,8 @@ for(const from of agents) for(const to of agents) if(from!==to) {
       assert.equal(r.from,from); assert.equal(r.to,to); assert.equal(r.status,'completed');
       assert.equal(r.response,r.metadataOnly?'':'MOCK-ANSWER');
       assert.equal(r.parentId,null);
+      if (to==='gemini') assert.equal(r.modelSource,'reported');
+      if (to==='zcode' && r.modelId) assert.equal(r.modelSource,'requested');
       if(to!=='zcode') assert.equal(r.usage.inputTokens,to==='codex'?25:13);
       const log=readFileSync(join(dir,r.id+'.jsonl'),'utf8');
       assert.doesNotMatch(log,/PRIVATE/);
