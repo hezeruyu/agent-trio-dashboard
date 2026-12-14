@@ -121,7 +121,7 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
       requestedModel: job.model || '模拟模型',
       title: job.title,
       command: 'exec',
-      timeoutSeconds: job.timeout,
+      timeoutSeconds: job.timeout, idleTimeoutSeconds: job.idleTimeout,
       permissionMode: job.mode,
       at: new Date().toISOString(),
       activity: { kind: 'process' },

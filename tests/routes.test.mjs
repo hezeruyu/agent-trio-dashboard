@@ -12,10 +12,11 @@ const agents = ['codex','gemini','zcode'];
 function setup(t) {
   const {home,dir,env,dispose}=mockHome(entry);
   t.after(dispose);
-  function turn(from,to, {wrapped=false, resume=false, extra={}, code=0, mode}={}) {
+  function turn(from,to, {wrapped=false, resume=false, extra={}, code=0, mode, limits=[]}={}) {
     const sid = to === 'zcode' ? 'sess_test' : 'c0de1234-5555-6666-7777-888888888888';
     const args = wrapped ? [launcher] : [entry,resume?'resume':'exec','--json'];
     args.push('--title','offline','--from',from,'--target',to,'--prompt-stdin','--cwd',home);
+    args.push(...limits);
     if (mode) args.push('--permission-mode',mode);
     if (resume) args.push('--session-id',sid);
     const r = spawnSync(process.execPath,args,{env:{...env,...extra}, cwd:home, input:'PRIVATE',encoding:'utf8',timeout:15000});
@@ -108,7 +109,7 @@ for (const wrapped of [false,true]) test('cancel one of two concurrent tasks, wr
   const url=await startServer(t,dir,true);
   function launch(title,hold) {
     const args=wrapped?[launcher]:[entry,'exec','--json'];
-    args.push('--from','codex','--target','gemini','--prompt-stdin','--title',title,'--timeout','12');
+    args.push('--from','codex','--target','gemini','--prompt-stdin','--title',title,'--timeout',wrapped?'0':'12');
     const child=spawn(process.execPath,args,{cwd:home,env:{...env,HOLD_MS:String(hold)}});
     child.stdin.end('PRIVATE');
     child.stderr.resume();
@@ -243,4 +244,31 @@ test('客户端正常退出后后台进程继承错误管道，不应让已完�
   const answer=JSON.parse(result.stdout);
   assert.equal(result.status,0,answer.error);
   assert.equal(answer.response,'MOCK-ANSWER');
+});
+
+test('three unlimited routes record zero, ZCode reports phases for exec and resume', async t=>{
+  const {turn,rows}=setup(t);
+  for (const to of agents) {
+    turn(to==='codex'?'gemini':'codex',to,{limits:['--timeout','0'],extra:{EXPECT_UNLIMITED:'1'}});
+  }
+  turn('codex','zcode',{wrapped:true,resume:true,limits:['--timeout','0']});
+  const runs=await rows();
+  assert.equal(runs.length,4);
+  for(const run of runs){
+    assert.equal(run.timeoutSeconds,0);
+    assert.equal(run.status,'completed');
+    if(run.to==='zcode') assert.deepEqual(run.timeline.map(e=>e.phase),['session','processing','reply']);
+  }
+});
+test('idle deadline stops silent CLI and survives history sanitization', async t=>{
+  const {turn,rows}=setup(t);
+  for (const to of ['codex','gemini']) {
+    turn('zcode',to,{wrapped:to==='gemini',limits:['--timeout','0','--idle-timeout','1'],extra:{HOLD_MS:'3500'},code:1});
+  }
+  const runs=await rows();
+  assert.equal(runs.length,2);
+  for(const run of runs) {
+    assert.equal(run.failureKind,'idle-timeout');
+    assert.equal(run.idleTimeoutSeconds,1);
+  }
 });

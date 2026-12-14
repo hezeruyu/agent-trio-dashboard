@@ -42,7 +42,7 @@ test('serial execution, duplicate submissions, no prompt in journal',async t=>{
 test('bad route, directory, permission, blank text and timeout never launch',t=>{
   let calls=0;
   const {queue}=fixture(t,()=>{calls++});
-  for(const overrides of [{target:'codex'},{from:'bad'},{mode:'yolo'},{prompt:' '},{timeout:0},{subdir:'..'},{confirmed:false},{model:'--option'}]){
+  for(const overrides of [{target:'codex'},{from:'bad'},{mode:'yolo'},{prompt:' '},{timeout:1},{timeout:86401},{idleTimeout:4},{idleTimeout:null},{idleTimeout:86401},{subdir:'..'},{confirmed:false},{model:'--option'}]){
     assert.throws(()=>queue.submit({...job(),...overrides}));
   }
   assert.equal(calls,0);
@@ -280,4 +280,23 @@ test('查询受理结果只需要随机请求 ID，不取回内容，不改动�
   assert.deepEqual(queue.state(),state);
   assert.equal(starts,1);
   assert.equal(readdirSync(dir).length,1);
+});
+
+test('long jobs keep their policy through queue, receipt and history',async t=>{
+  const {queue,store}=fixture(t);
+  const task={...job(),timeout:0,idleTimeout:900};
+  const id=queue.submit(task);
+  assert.equal(queue.submit(task),id);
+  assert.throws(()=>queue.submit({...task,idleTimeout:0}),/conflict/);
+  queue.submit({...job(),timeout:86400});
+  let runs;
+  for(let i=0;i<50;i++){
+    await pause(200);
+    runs=(await store.snapshot()).runs;
+    if(runs.length===2&&runs.every(r=>r.status==='completed'))break;
+  }
+  assert.equal(runs.filter(r=>r.status==='completed').length,2);
+  assert.equal(runs.find(r=>r.id===id).timeoutSeconds,0);
+  assert.equal(runs.find(r=>r.id===id).idleTimeoutSeconds,900);
+  assert.equal(runs.find(r=>r.id!==id).timeoutSeconds,86400);
 });

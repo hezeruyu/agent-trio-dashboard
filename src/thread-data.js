@@ -14,7 +14,7 @@
   // Explicit projection for the HTTP response. Never forward raw replies,
   // file paths, operational errors, prompts or session metadata here.
   function describe(run) {
-    const { id, from, to, title, status, at, startedAt, finishedAt, updatedAt, durationMs, timeoutSeconds } =
+    const { id, from, to, title, status, at, startedAt, finishedAt, updatedAt, durationMs, timeoutSeconds, idleTimeoutSeconds } =
       run;
     return {
       id,
@@ -28,6 +28,7 @@
       updatedAt,
       durationMs,
       timeoutSeconds,
+      idleTimeoutSeconds,
       step: run.flow?.step ?? null,
       timeline: (run.timeline ?? []).slice(-12).map(({ phase, at }) => ({ phase, at })),
     };

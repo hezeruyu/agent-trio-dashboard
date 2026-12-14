@@ -49,6 +49,7 @@ else if (args[0] === 'app-server') {
   process.stdin.resume();
   process.stdin.on('end', () => setTimeout(reply, Number(process.env.HOLD_MS || 0)));
   function reply() {
+    if (args[0] === 'agy' && process.env.EXPECT_UNLIMITED && args[args.indexOf('--print-timeout')+1] !== '0s') process.exit(1);
     if (process.env.FAIL_TEST) {
       console.error(process.env.FAIL_TEST);
       process.exit(1);

@@ -18,6 +18,22 @@
     const composer = byId('composer');
     const form = byId('job-form');
     const fields = form.elements;
+    const preset = byId('time-preset');
+    const totalSeconds = () => preset.value === 'custom' ? fields.timeout.valueAsNumber : Number(preset.value);
+    function showLimits() {
+      const note = byId('time-note');
+      fields.timeout.disabled = byId('custom-limit').hidden = preset.value !== 'custom';
+      const total = totalSeconds(), idle = Number(fields.idleTimeout.value);
+      const warnings = [];
+      if (total === 0 && !idle) warnings.push('任务会一直等到客户端结束或你手动取消，期间可能持续消耗额度。');
+      if (idle) warnings.push(total && idle >= total
+        ? '无活动上限不短于总时长，通常会先触发总时长上限。'
+        : '客户端连续 ' + idle / 60 + ' 分钟没有上报事件就会停止。长时间静默思考也可能触发。');
+      note.toggleAttribute('data-warn', warnings.length > 0);
+      text(note, warnings.join(' ') || '从启动客户端开始计时，排队时间另计。');
+    }
+    preset.onchange = () => { requestId = null; showLimits(); };
+    fields.timeout.oninput = fields.idleTimeout.onchange = showLimits;
     const workflow = window.trioFlow;
     const workflowSelect = byId('workflow');
     let step = 1;
@@ -133,11 +149,13 @@
       if (!fields.mode.options.length) modesForTarget();
       else showPermission();
       showPlan();
+      showLimits();
       composer.showModal();
       composer.scrollTop = 0;
     }
     function resetJob() {
       form.reset();
+      showLimits();
       pendingReceipt = null;
       byId('receipt-box').hidden = true;
       if (getSnapshot()?.metadataOnly) byId('metadata-only').checked = true;
@@ -171,7 +189,12 @@
         fields.prompt.value = draft.prompt;
         fields.subdir.value = draft.subdir;
         fields.model.value = draft.model;
-        fields.timeout.value = draft.timeout;
+        preset.value = String(draft.timeout);
+        if (!preset.value) {
+          preset.value = 'custom';
+          fields.timeout.value = draft.timeout;
+        }
+        fields.idleTimeout.value = String(draft.idleTimeout ?? 0);
       }
       const ongoing = run.flow && run.status !== 'interrupted' && (retry || run.flow.step < 3);
       if (ongoing) {
@@ -247,6 +270,8 @@
     function jobFields() {
       const data = Object.fromEntries(new FormData(form));
       // Disabled selectors are still part of a fixed handoff route.
+      data.timeout = totalSeconds();
+      data.idleTimeout = Number(fields.idleTimeout.value);
       data.from = fields.from.value;
       data.target = fields.target.value;
       if (workflowSelect.value) data.workflow = workflowSelect.value;
@@ -285,7 +310,7 @@
         const message = '上次请求已受理 · 任务 ' + id.slice(0, 8) + '。查询没有重复派单。';
         if (requestId === ticket) {
           const data = jobFields();
-          accept(id, { ...data, ...link, timeout: Number(data.timeout), requestId: ticket, confirmed: true });
+          accept(id, { ...data, ...link, requestId: ticket, confirmed: true });
           text(byId('receipt-message'), message);
           confirmed.hidden = false;
         } else {
@@ -329,6 +354,10 @@
               ' / ' +
               data.subdir +
               '\n' +
+              (data.timeout ? '总时长上限 ' + data.timeout + ' 秒' : '总时长不限') +
+              (data.idleTimeout ? '，无活动 ' + data.idleTimeout / 60 + ' 分钟后停止' :
+                data.timeout ? '' : '，可能持续消耗额度') +
+              '\n' +
               byId('mode-note').textContent +
               '\n确认提交给本机客户端？'
           ))
@@ -341,7 +370,7 @@
       )
         return;
       requestId ??= crypto.randomUUID();
-      const job = { ...data, ...link, timeout: Number(data.timeout), requestId, confirmed: true };
+      const job = { ...data, ...link, requestId, confirmed: true };
       busy(true);
       confirmed.hidden = true;
       try {

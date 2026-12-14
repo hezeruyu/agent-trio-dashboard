@@ -691,6 +691,8 @@ a { color: var(--lilac); }
 #job-form h2 { font:700 24px var(--title-font); }
 #job-form button:not(.primary) { background:transparent; color:var(--lilac); font:600 14px var(--body-font); padding:9px 0; border:0; cursor:pointer; }
 #job-form #dismiss { font-size:24px; width:38px; padding:0; height:38px; border-radius:50%; background:var(--lilac-wash); }
+#time-note {margin:0; font-size:13px; color:var(--muted); line-height:1.55;}
+#time-note[data-warn] {color:var(--red);}
 #environment,#mode-note,#send-error { font-size:13px; color:var(--muted); margin:12px 0; overflow-wrap:anywhere; }
 #environment { color:var(--lilac); margin:4px 0 18px; }
 #send-error { color:var(--red); }

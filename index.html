@@ -219,8 +219,25 @@
           <select id="model-list" aria-label="当前客户端的模型列表" hidden></select>
           <p id="model-hint" role="status"></p>
         </div>
-        <label>工作子目录<input name="subdir" value="." maxlength="500"></label>
-        <label>超时（秒）<input name="timeout" type="number" required min="5" max="3600" value="600"></label>
+        <label class="wide">工作子目录<input name="subdir" value="." maxlength="500"></label>
+        <label>总时长上限
+          <select id="time-preset" aria-describedby="time-note">
+            <option value="600">10 分钟</option><option value="3600">1 小时</option>
+            <option value="14400">4 小时</option><option value="0">不限时</option>
+            <option value="custom">自定义秒数</option>
+          </select>
+        </label>
+        <label>无活动超时
+          <select name="idleTimeout" aria-describedby="time-note">
+            <option value="0">关闭</option><option value="300">5 分钟</option>
+            <option value="900">15 分钟</option><option value="1800">30 分钟</option>
+            <option value="3600">1 小时</option>
+          </select>
+        </label>
+        <label class="wide" id="custom-limit" hidden>总时长（5 至 86400 秒）
+          <input name="timeout" type="number" required min="5" max="86400" value="600" disabled>
+        </label>
+        <p class="wide" id="time-note" role="status"></p>
       </div>
       <p id="mode-note"></p>
       <p class="connection-warning" id="draft-connection" role="status" hidden></p>

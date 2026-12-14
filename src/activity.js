@@ -16,6 +16,13 @@
       (n >= 3600 ? part(Math.floor(n / 3600)) + ':' : '') + part(Math.floor(n / 60) % 60) + ':' + part(n % 60)
     );
   }
+  function limits(run) {
+    const parts = [];
+    if (run.timeoutSeconds === 0) parts.push('总时长不限');
+    else if (run.timeoutSeconds) parts.push('上限 ' + elapsed(run.timeoutSeconds * 1000));
+    if (run.idleTimeoutSeconds) parts.push('无活动上限 ' + elapsed(run.idleTimeoutSeconds * 1000));
+    return parts.join(' · ');
+  }
   const timeFormat = new Intl.DateTimeFormat('zh-CN', {
     month: '2-digit',
     day: '2-digit',
@@ -45,7 +52,7 @@
       text(byId('trace-route'), routeLabel(run.from, run.to) + ' · ' + statusLabels[run.status]);
       text(byId('trace-id'), run.id);
       const facts = [];
-      if (run.timeoutSeconds) facts.push('超时设置 ' + elapsed(run.timeoutSeconds * 1000));
+      if (limits(run)) facts.push(limits(run));
       if (run.startedAt) facts.push('启动前 ' + elapsed(Date.parse(run.startedAt) - Date.parse(run.at)));
       if (Number.isFinite(run.durationMs))
         facts.push('执行耗时 ' + (run.durationMs / 1000).toFixed(2) + ' 秒');
@@ -155,8 +162,8 @@
       const ms = Math.max(0, Date.now() - time);
       const limit = displayed.timeoutSeconds;
       const hint = waiting ? '等待启动' : displayed.activity?.kind === 'unknown' ? '启动至今' : '已执行';
-      const line =
-        hint + ' ' + elapsed(ms) + (!waiting && limit ? ' · 超时设置 ' + elapsed(limit * 1000) : '');
+      const policy = limits(displayed);
+      const line = hint + ' ' + elapsed(ms) + (policy ? ' · ' + policy : '');
       text(byId('run-elapsed'), line);
       bar.classList.toggle('near-timeout', Boolean(!waiting && limit && ms >= limit * 900));
       if (!document.hidden) timer = setTimeout(updateTimer, 1000);

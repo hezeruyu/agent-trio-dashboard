@@ -21,7 +21,7 @@ function workspace(root, subdir) {
   return path;
 }
 function validate(task, root) {
-  const { from, target, title, model = '', mode, prompt, subdir = '.', timeout = 600, confirmed } = task;
+  const { from, target, title, model = '', mode, prompt, subdir = '.', timeout = 600, idleTimeout = 0, confirmed } = task;
   if (!modes.has(from) || from === target || !modes.get(target)?.includes(mode)) throw Error('route');
   if (
     typeof title !== 'string' ||
@@ -32,9 +32,8 @@ function validate(task, root) {
     prompt.length > 32000 ||
     typeof model !== 'string' ||
     (model && !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,159}$/.test(model)) ||
-    !Number.isInteger(timeout) ||
-    timeout < 5 ||
-    timeout > 3600 ||
+    ![timeout, idleTimeout].every(value => Number.isInteger(value) &&
+      (value === 0 || (value >= 5 && value <= 86400))) ||
     confirmed !== true
   )
     throw Error('arguments');
@@ -60,6 +59,7 @@ function validate(task, root) {
     'prompt-stdin': true,
     timeout: String(timeout),
   };
+  if (idleTimeout) options['idle-timeout'] = String(idleTimeout);
   if (model) options.model = model;
   if (target === 'zcode' && mode === 'plan') options['disallowed-tools'] = 'Bash,Edit,Write';
   return { options, prompt, subdir, link };
@@ -88,6 +88,7 @@ function requestDigest(task) {
     'mode',
     'subdir',
     'timeout',
+    'idleTimeout',
     'confirmed',
     'retryOf',
     'handoffOf',
@@ -204,6 +205,7 @@ export function createQueue({ dir, root, env = process.env, execute = dispatch }
       const initial = line(id, 'dispatch', {
         ...link,
         timeoutSeconds: Number(options.timeout),
+        idleTimeoutSeconds: Number(options['idle-timeout'] ?? 0),
         metadataOnly: options['metadata-only'],
         from: options.from,
         to: options.target,

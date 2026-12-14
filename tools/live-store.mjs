@@ -124,8 +124,10 @@ function parseJsonlFile(rawText, fileId, metadataOnly=false) {
         retryOf: typeof entry.retryOf==='string' && UUID_FILE.test(entry.retryOf+'.jsonl') && entry.retryOf!==entry.id ? entry.retryOf:null,
         handoffOf: typeof entry.handoffOf==='string' && UUID_FILE.test(entry.handoffOf+'.jsonl') && entry.handoffOf!==entry.id ? entry.handoffOf:null,
         metadataOnly: entry.metadataOnly === true,
-        timeoutSeconds: Number.isInteger(entry.timeoutSeconds) && entry.timeoutSeconds>0 && entry.timeoutSeconds<=86400
+        timeoutSeconds: Number.isInteger(entry.timeoutSeconds) && entry.timeoutSeconds>=0 && entry.timeoutSeconds<=86400
           ? entry.timeoutSeconds : null,
+        idleTimeoutSeconds: Number.isInteger(entry.idleTimeoutSeconds) && entry.idleTimeoutSeconds>0 &&
+          entry.idleTimeoutSeconds<=86400 ? entry.idleTimeoutSeconds : 0,
         title: text(entry.title, MAX_TITLE_CHARS),
         requestedModel: text(entry.requestedModel, MAX_FIELD_CHARS) || null,
         launcher: Number.isInteger(entry.launcherPid) && entry.launcherPid > 0 && launcherAtMs !== null
@@ -734,7 +736,7 @@ export function createLiveStore(options = {}) {
       yield {
         id, from:dispatch.from, to:dispatch.to, title:dispatch.title,
         parentId:dispatch.parentId, retryOf:dispatch.retryOf, handoffOf:dispatch.handoffOf,
-        flow:dispatch.flow, at:dispatch.at, timeoutSeconds:dispatch.timeoutSeconds,
+        flow:dispatch.flow, at:dispatch.at, timeoutSeconds:dispatch.timeoutSeconds, idleTimeoutSeconds:dispatch.idleTimeoutSeconds,
         status:result.ok?'completed':result.cancelled?'cancelled':'failed',
         startedAt:run.process?.at ?? null, finishedAt:result.at, updatedAt:iso(run.updatedAtMs),
         timeline:run.timeline, durationMs:result.durationMs ?? Math.max(0,result.atMs-dispatch.atMs),
@@ -882,7 +884,7 @@ export function createLiveStore(options = {}) {
         metadataOnly: run.dispatch.metadataOnly,
         to: run.dispatch.to,
         title: run.dispatch.title,
-        timeoutSeconds:run.dispatch.timeoutSeconds,
+        timeoutSeconds:run.dispatch.timeoutSeconds, idleTimeoutSeconds:run.dispatch.idleTimeoutSeconds,
         timeline:run.timeline,
         at: run.dispatch.at,
         status,

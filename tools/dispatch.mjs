@@ -9,7 +9,7 @@ import { parseArgs } from 'node:util';
 import { redact, resultMetrics, clipReply } from './redact.mjs';
 
 const agents = ['codex', 'gemini', 'zcode'];
-const supportedOptions = ['cwd', 'provider', 'model', 'reasoning', 'permission-mode', 'disallowed-tools', 'timeout', 'service-tier'];
+const supportedOptions = ['cwd', 'provider', 'model', 'reasoning', 'permission-mode', 'disallowed-tools', 'timeout', 'idle-timeout', 'service-tier'];
 const usage = `node tools/dispatch.mjs --title "任务标题" --prompt-file task.txt [--cwd 路径]
 node tools/dispatch.mjs --title "任务标题" --prompt-stdin
 
@@ -66,7 +66,8 @@ export async function dispatch(options, queued) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const command = options['session-id'] ? 'resume' : 'exec';
   if (!queued) record('dispatch', {
-    command, metadataOnly, timeoutSeconds:Number(options.timeout ?? 600), parentId: process.env.AGENT_TRIO_PARENT_ID ?? null,
+    command, metadataOnly, timeoutSeconds:Number(options.timeout ?? 600),
+    idleTimeoutSeconds:Number(options['idle-timeout'] ?? 0), parentId: process.env.AGENT_TRIO_PARENT_ID ?? null,
     from: options.from, to: options.target, title: redact(options.title.trim()), requestedModel: options.model ? redact(options.model) : null,
     launcherPid: process.pid, launcherStartedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
   });
@@ -138,7 +139,7 @@ if (import.meta.main ?? (process.argv[1] && resolve(process.argv[1]) === fileURL
     console.error(usage);
     process.exitCode = 5;
   }
-  
+
   if (options?.help) console.log(usage);
   else if (options) {
     try { process.exitCode = await dispatch(options); }
