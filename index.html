@@ -9,15 +9,28 @@
   <script defer src="src/demo-history.js"></script>
   <script defer src="src/pet-profiles.js"></script>
   <script defer src="src/pet-interactions.js"></script>
+  <script defer src="src/workflow.js"></script>
+  <script defer src="src/job-tools.js"></script>
+  <script defer src="src/archive-data.js"></script>
+  <script defer src="src/archive-panel.js"></script>
+  <script defer src="src/thread-data.js"></script>
+  <script defer src="src/activity.js"></script>
+  <script defer src="src/composer.js"></script>
   <script defer src="src/stage.js"></script>
 </head>
 <body>
   <div class="workspace">
     <header class="app-bar">
       <span class="brand"><i class="envelope" aria-hidden="true"></i>Agent Trio</span>
+      <button hidden type="button" id="compose" class="primary">＋ 新建派单</button>
       <span class="connection" id="connection" data-mode="connecting">正在连接</span>
     </header>
 
+    <p class="connection-warning" id="connection-warning" role="status" hidden></p>
+    <div id="receipt-confirmed" role="status" hidden>
+      <span id="receipt-message"></span>
+      <button type="button" aria-label="关闭受理提示">×</button>
+    </div>
     <main class="dashboard">
       <section class="live" aria-labelledby="live-heading">
         <header class="section-heading">
@@ -49,14 +62,61 @@
           <div class="task-footer" id="task-footer" hidden>
             <p id="task-detail"></p>
             <p id="task-model"></p>
+            <button type="button" id="stop-task" hidden>取消任务</button>
           </div>
+          <div id="run-clock" hidden><span id="run-elapsed"></span><button type="button" id="trace-live">时间线</button></div>
+          <p id="stop-notice" role="status" hidden></p>
           <p id="announcement" class="visually-hidden" role="status"></p>
         </div>
+        <section id="relay" hidden aria-labelledby="relay-heading">
+          <div class="relay-heading"><h2 id="relay-heading"></h2><button type="button" id="relay-action"></button></div>
+          <ol class="relay-steps" id="relay-steps"></ol>
+          <p id="relay-note"></p>
+        </section>
+        <section id="queue" hidden>
+          <h2>派单队列 <span id="queue-count"></span></h2>
+          <div id="queue-tools" hidden>
+            <button type="button" id="queue-toggle">暂停队列</button>
+            <button type="button" id="queue-first" hidden>所选任务优先</button>
+            <label><input type="checkbox" id="queue-policy">执行失败后暂停</label>
+          </div>
+          <p id="queue-notice" role="status" hidden></p>
+          <div id="queue-list"></div>
+        </section>
+        <section id="family" aria-labelledby="family-title" hidden>
+          <h2 id="family-title">当前调用链</h2>
+          <div id="family-list"></div>
+        </section>
       </section>
 
       <aside class="archive" aria-labelledby="archive-heading">
-        <header class="section-heading"><h2 id="archive-heading">历史记录</h2></header>
+        <header class="section-heading"><h2 id="archive-heading">历史记录</h2><button type="button" id="archive-open" hidden>跨页查询与导出</button></header>
         <div class="archive-paper">
+          <p id="archive-warning" role="status" hidden>部分日志过大或暂时无法读取，请检查文件与目录权限。</p>
+          <div class="filters" id="filters" hidden>
+            <input type="search" id="search" aria-label="搜索已载入的历史记录" placeholder="搜索标题、回复、模型或 ID" autocomplete="off">
+            <select id="target-filter" aria-label="按接收方筛选"><option value="">全部接收方</option>
+              <option value="codex">Codex</option><option value="zcode">ZCode</option><option value="gemini">Antigravity</option>
+            </select>
+            <select id="state-filter" aria-label="按状态筛选"><option value="">全部状态</option>
+              <option value="completed">已回报</option><option value="cancelled">已取消</option><option value="failed">执行失败</option><option value="interrupted">执行中断</option>
+            </select>
+            <button type="button" id="clear-filters">清空</button>
+          </div>
+          <details id="usage" hidden>
+            <summary id="totals"></summary>
+            <div class="usage-heading">用量明细
+              <select id="group" aria-label="统计分组"><option value="to">按接收方</option><option value="model">按模型</option><option value="day">按日期</option></select>
+            </div>
+            <div id="breakdown"></div>
+            <p class="usage-note">仅统计筛选结果。用量缺失显示为 —，缓存与推理量单列，不重复相加。</p>
+          </details>
+          <nav id="pager" hidden aria-label="历史翻页">
+            <button type="button" id="newest">最新</button>
+            <button type="button" id="newer">上一页</button>
+            <span id="page-status" aria-live="polite"></span>
+            <button type="button" id="older">下一页</button>
+          </nav>
           <ol class="run-list" id="run-history"></ol>
           <p class="history-empty" id="history-empty">完成和中断的派单会留在这里。</p>
           <details class="history-entry demo-entry">
@@ -75,6 +135,111 @@
     </footer>
   </div>
 
+  <dialog id="trace-dialog" aria-labelledby="trace-heading">
+    <header><h2 id="trace-heading" tabindex="-1">任务时间线</h2><button type="button" id="trace-close" aria-label="关闭时间线">×</button></header>
+    <p id="trace-route"></p>
+    <h3 id="trace-title"></h3>
+    <p id="trace-facts"></p>
+    <ol id="trace-list"></ol>
+    <small>只显示客户端已报告的部分活动，最多保留最近 12 个事件。时间来自本机日志。</small>
+    <p>任务 ID <code id="trace-id"></code></p>
+    <section id="thread" aria-label="相关任务">
+      <button type="button" class="entry-action" id="thread-open" aria-controls="thread-list">跨页查看调用链</button>
+      <p id="thread-status" role="status" hidden></p>
+      <ol id="thread-list"></ol>
+    </section>
+  </dialog>
+  <dialog id="archive-dialog" aria-labelledby="report-heading">
+    <header><h2 id="report-heading">历史查询</h2><button id="archive-close" type="button" aria-label="关闭历史查询">×</button></header>
+    <form id="archive-form" autocomplete="off">
+      <label class="wide">跨页搜索<input type="search" name="q" maxlength="180" placeholder="标题、模型、任务、接力或会话 ID"></label>
+      <label>接收方<select name="to"><option value="">全部接收方</option>
+        <option value="codex">Codex</option><option value="zcode">ZCode</option><option value="gemini">Antigravity</option></select></label>
+      <label>状态<select name="state"><option value="">全部状态</option>
+        <option value="completed">已回报</option><option value="failed">执行失败</option>
+        <option value="cancelled">已取消</option><option value="interrupted">执行中断</option></select></label>
+      <label>开始日期<input type="date" name="start"></label>
+      <label>结束日期<input type="date" name="end"></label>
+      <div class="wide archive-actions">
+        <button type="button" id="archive-reset">重置</button>
+        <button type="button" id="archive-csv" disabled>导出汇总 CSV</button>
+        <button type="submit" class="primary">查询</button>
+      </div>
+    </form>
+    <section id="archive-report" aria-label="跨页汇总"></section>
+    <nav class="archive-actions" aria-label="查询结果翻页">
+      <p id="archive-message" role="status"></p>
+      <button type="button" id="archive-prev">上一页</button><button type="button" id="archive-next">下一页</button>
+    </nav>
+    <div id="archive-results"></div>
+  </dialog>
+  <dialog id="composer" aria-labelledby="compose-heading">
+    <form id="job-form" autocomplete="off">
+      <header><h2 id="compose-heading">新建派单</h2><button id="dismiss" type="button" aria-label="关闭">×</button></header>
+      <div class="job-context">
+        <p id="environment"></p>
+        <button type="button" id="check-health" aria-controls="health-list">检查客户端</button>
+      </div>
+      <section id="health-list" aria-live="polite" hidden></section>
+      <p id="linked-job" hidden></p>
+      <div class="flow-config">
+        <label for="workflow">派单方式</label>
+        <select id="workflow">
+          <option value="">单次派单</option>
+          <option value="review">三方接力 · 方案评审</option>
+          <option value="release">三方接力 · 发布前检查</option>
+        </select>
+      </div>
+      <div id="flow-plan" hidden>
+        <ol class="relay-steps" id="draft-steps"></ol>
+        <p id="flow-info"></p>
+      </div>
+      <details id="prior-output" hidden>
+        <summary>查看上一步回复</summary>
+        <p id="prior-text"></p>
+        <button type="button" id="include-prior">加入任务内容</button>
+        <p id="prior-hint" role="status">请先核对内容，只保留适合下一位接收的信息。</p>
+      </details>
+      <div class="templates">
+        <select id="template" aria-label="选择任务模板"></select>
+        <button type="button" id="example-job">套用模板</button>
+      </div>
+      <div class="form-grid">
+        <label>派发方<select name="from"><option value="codex">Codex</option><option value="zcode">ZCode</option><option value="gemini">Antigravity</option></select></label>
+        <label>接收方<select name="target"><option value="zcode">ZCode</option><option value="gemini">Antigravity</option><option value="codex">Codex</option></select></label>
+        <label class="wide">任务标题<input name="title" required maxlength="120" placeholder="例如，检查安装步骤"></label>
+        <label class="wide">任务内容<textarea name="prompt" rows="4" required maxlength="32000" placeholder="说明工作范围和希望收到的结果"></textarea></label>
+        <div class="model-field">
+          <label for="model-id">模型</label>
+          <button id="load-models" type="button">读取列表</button>
+          <input id="model-id" name="model" maxlength="160" placeholder="客户端默认">
+        </div>
+        <label>权限模式<select name="mode"></select></label>
+        <div class="wide" id="model-options" hidden>
+          <select id="model-list" aria-label="当前客户端的模型列表" hidden></select>
+          <p id="model-hint" role="status"></p>
+        </div>
+        <label>工作子目录<input name="subdir" value="." maxlength="500"></label>
+        <label>超时（秒）<input name="timeout" type="number" required min="5" max="3600" value="600"></label>
+      </div>
+      <p id="mode-note"></p>
+      <p class="connection-warning" id="draft-connection" role="status" hidden></p>
+      <p id="send-error" role="alert" hidden></p>
+      <div id="receipt-box" hidden>
+        <p id="receipt-note" role="status"></p>
+        <button type="button" id="lookup-receipt">查询受理结果</button>
+      </div>
+      <label class="keep-draft"><input id="metadata-only" type="checkbox"> 仅留调用记录，不在看板保存回复</label>
+      <label class="keep-draft"><input id="keep-draft" type="checkbox"> 在本页暂存内容 15 分钟，失败后可重填</label>
+      <footer><button type="button" id="clear-job">清空草稿</button><button class="primary" id="submit-job" type="submit">加入队列</button></footer>
+    </form>
+  </dialog>
+  <dialog id="stop-dialog" aria-labelledby="stop-heading">
+    <h2 id="stop-heading">取消这项任务？</h2>
+    <p id="stop-title"></p>
+    <p>将停止本次本地派单及其子进程。已写入的文件不会回滚，远端服务可能仍在运行。</p>
+    <form method="dialog"><button value="back" autofocus>继续运行</button><button value="stop">确认取消</button></form>
+  </dialog>
   <div class="pet-menu" id="pet-menu" hidden></div>
   <template id="actor-template">
     <section class="actor">

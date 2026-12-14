@@ -2,14 +2,17 @@
   'use strict';
 
   const agents = {
+    gemini: { name: 'Antigravity', art: 'gemini', character: 'Gemini 娘' },
     codex: { name: 'Codex', art: 'gpt', character: 'GPT 白龙' },
     zcode: { name: 'ZCode', art: 'deepseek', character: 'DeepSeek 大肥鱼' },
   };
   const statusLabels = {
-    queued: '已派单', running: '执行中', completed: '已回报', failed: '执行失败', interrupted: '执行中断',
+    cancelled: '已取消', queued: '已派单', running: '执行中', completed: '已回报', failed: '执行失败', interrupted: '执行中断',
   };
   const poses = {
-    codex: { wait: 'idle', ready: 'listening', toss: 'delegating', cheer: 'happy', trouble: 'oops' },
+    gemini: { ready: 'listening', toss: 'listening', cheer: 'happy', thinking: 'searching',
+      pat: 'happy', surprised: 'listening', reading: 'searching', searching: 'searching' },
+    codex: { searching: 'thinking', writing: 'reading', running: 'thinking', wait: 'idle', ready: 'listening', toss: 'delegating', cheer: 'happy', trouble: 'oops' },
     zcode: {
       wait: 'idle', ready: 'listening', thinking: 'thinking', reading: 'reading',
       searching: 'searching', writing: 'writing', running: 'running',
@@ -18,12 +21,14 @@
   };
   const connectionLabels = {
     connecting: '正在连接',
+    indexing: '正在读取',
     live: '实时连接',
     offline: '离线浏览',
     lost: '连接中断',
   };
   const emptyStates = {
     connecting: ['等待连接本地服务', ''],
+    indexing: ['首次读取任务历史', ''],
     live: ['当前没有活跃派单', '点击摸头，右键互动。'],
     offline: ['正在离线浏览', '启动本地服务后即可查看实时派单。'],
     lost: ['暂时无法获取实时状态', '正在尝试重新连接。'],
@@ -42,7 +47,14 @@
   };
   const active = (run) => run.status === 'queued' || run.status === 'running';
   const routeLabel = (from, to) => agents[from].name + ' → ' + agents[to].name;
-  const artPath = (agent, pose) => 'assets/crosspet/' + agents[agent].art + '/' + pose + '.webp';
+  const artPath = (agent, pose) => {
+    const image = poses[agent][pose] ?? (agent === 'gemini' ? 'idle' : pose);
+    const folder = 'assets/crosspet/' + agents[agent].art + '/';
+    const url=folder+image+'.webp';
+    const art=window.trioBundledArt;
+    return art ? art[url] ?? art[folder+'idle.webp'] : url;
+  };
+  const stateLabel = run => run.position > 0 ? '排队中' : run.activity?.kind === 'unknown' ? '状态待确认' : statusLabels[run.status];
 
   const elements = {
     connection: byId('connection'),
@@ -59,11 +71,12 @@
   };
 
   let snapshot = null;
+  let offlineHistory=[];
   let selectedId = null;
   let stageId = null;
   let cue = null;
   let pickerKey = '';
-  let historyKey = '';
+  let historyKey = null;
   const actors = new Map();
   let participants = ['codex', 'zcode'];
 
@@ -83,7 +96,7 @@
     const actor = { agent, shell, frames: shell.querySelectorAll('.pose'), caption: shell.querySelector('.nameplate span'), frame: 0 };
     actor.pet = window.attachCrossPet({
       shell, room: elements.workroom, character: agents[agent].character,
-      profile: window.crossPetProfiles[agents[agent].art],
+      profile: window.crossPetProfiles[agents[agent].art] ?? { poke: 'surprised', lines: {} },
       draw: (name, label) => pose(actor, name, label),
     });
     return actor;
@@ -92,7 +105,7 @@
   function pose(actor, name, label) {
     if (actor.shell.dataset.pose !== name) {
       const next = actor.frames[1 - actor.frame];
-      const source = artPath(actor.agent, poses[actor.agent][name] ?? name);
+      const source = artPath(actor.agent, name);
       next.setAttribute('src', source);
       next.classList.add('on');
       actor.frames[actor.frame].classList.remove('on');
@@ -103,8 +116,17 @@
   }
 
   function activityFor(run) {
-    if (run.status === 'queued') return { pose: 'ready', label: '等待启动', detail: '派单已登记' };
+    if (run.status === 'queued') return { pose: 'ready', label: '等待启动', detail: run.position > 0 ? '等待队列第 ' + run.position + ' 位' : '派单已登记' };
     const activity = run.activity;
+    if (activity?.kind === 'unknown') return { pose: 'ready', label: '待确认', detail: '等待进程状态更新' };
+    if (activity?.kind==='event' && Object.hasOwn(window.trioActivity.descriptions,activity.phase)) {
+      const [pose,label]=window.trioActivity.descriptions[activity.phase];
+      const recent=Date.now()-Date.parse(activity.at)<9000;
+      return {pose:recent?pose:'thinking',label:recent?label:'执行中',detail:'最近记录 · '+label};
+    }
+    if (run.to !== 'zcode' || run.command === 'resume') {
+      return { pose: 'thinking', label: '执行中', detail: agents[run.to].name + ' · 派单进程运行中' };
+    }
     if (activity?.kind === 'tool' && activity.name) {
       const tool = activity.name.toLowerCase();
       const type = /search|glob|grep|web/.test(tool) ? ['searching', '查找资料']
@@ -128,7 +150,7 @@
     selectedId = run?.id ?? null;
     const key = JSON.stringify(runs.map(({ id, title }) => [id, title]));
     if (pickerKey !== key) {
-      elements.select.replaceChildren(...runs.map((item) => new Option(item.title, item.id)));
+      elements.select.replaceChildren(...runs.map((item) => new Option(item.title + ' · ' + routeLabel(item.from, item.to), item.id)));
       pickerKey = key;
     }
     elements.picker.hidden = runs.length < 2;
@@ -136,9 +158,202 @@
     return run;
   }
 
+  // Keep links within the returned window. Never infer a parent from session IDs.
+  function reveal(id) {
+    const run = snapshot?.runs.find(r => r.id === id);
+    if (!run) return;
+    if (active(run)) {
+      selectedId = id;
+      clearCue();
+      renderScene();
+      elements.taskBar.scrollIntoView({ block: 'nearest' });
+    } else {
+      if (![...elements.archive.querySelectorAll('details')].some(d=>d.dataset.id===id)) resetFilters();
+      const details = [...elements.archive.querySelectorAll('details')].find(d => d.dataset.id === id);
+      if (!details) return;
+      details.open = true;
+      details.querySelector('summary').focus();
+      details.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  let familyKey;
+  function renderFamily(current) {
+    const box = byId('family');
+    const runs = snapshot?.runs ?? [];
+    const byRun = new Map(runs.map(r => [r.id, r]));
+    const children = new Map();
+    for (const r of runs) {
+      if (!r.parentId || !byRun.has(r.parentId)) continue;
+      if (!children.has(r.parentId)) children.set(r.parentId, []);
+      children.get(r.parentId).push(r);
+    }
+    let root = current || runs.find(r => children.has(r.id) || byRun.has(r.parentId));
+    const seen = new Set();
+    while (root && byRun.has(root.parentId) && !seen.has(root.id)) {
+      seen.add(root.id);
+      root = byRun.get(root.parentId);
+    }
+    box.hidden = !root || !children.has(root.id);
+    if (box.hidden) return;
+    const rows = [];
+    const stack = [[root, 0]];
+    seen.clear();
+    while (stack.length) {
+      const [r, depth] = stack.pop();
+      if (seen.has(r.id)) continue;
+      seen.add(r.id);
+      rows.push([r, depth]);
+      for (const child of children.get(r.id) ?? []) stack.push([child, depth + 1]);
+    }
+    const key = JSON.stringify([current?.id, rows.map(([r,d]) => [r.id, d, r.status, r.title, r.activity?.kind])]);
+    if (key === familyKey) return;
+    familyKey = key;
+    text(byId('family-title'), current ? '当前调用链' : '最近一次嵌套调用');
+    byId('family-list').replaceChildren(...rows.map(([r, depth]) => {
+      const button = node('button', depth ? 'family-row child' : 'family-row');
+      button.type = 'button';
+      button.style.marginInlineStart = Math.min(depth, 3) * 14 + 'px';
+      if (r.id === current?.id) button.setAttribute('aria-current', 'true');
+      button.append(node('span', 'route', routeLabel(r.from, r.to)),
+        node('span', 'family-task', r.title));
+      const chip = node('span', 'chip', stateLabel(r));
+      chip.dataset.state = r.status;
+      button.append(chip);
+      button.addEventListener('click', () => reveal(r.id));
+      return button;
+    }));
+  }
+
+  const workflow=window.trioFlow;
+  const dispatchKey=new URLSearchParams(location.hash.slice(1)).get('dispatch');
+  const auth=dispatchKey?{'X-Trio-Key':dispatchKey}:{};
+  let simulateSubmit,simulateQueue,queueKey;
+  const ui={byId,node,text,routeLabel,auth,getSnapshot:()=>snapshot,isDemo:()=>Boolean(simulateSubmit)};
+  const trace=window.trioActivity.install({...ui,active,statusLabels});
+  window.installArchive({...ui,trace,statusLabels});
+  const {fromHistory,showAvailability,forgetDraft}=window.installTrioComposer({
+    ...ui,agents,relaySteps,
+    sendDemo:job=>simulateSubmit(job),
+    onAccepted(id){
+      selectedId=id;
+      goTo([null]);
+    },
+  });
+
+  function relaySteps(list,kind,number,from,to,finished) {
+    const names=[to,workflow.nextAgent(from,to),from];
+    const preset=workflow.presets[kind];
+    list.replaceChildren(...preset.steps.map((label,i)=>{
+      const person=names[(i-number+4)%3];
+      const item=node('li');
+      item.dataset.phase=i+1<number || (i+1===number && finished)?'done':i+1===number?'now':'later';
+      if(i+1===number) item.setAttribute('aria-current','step');
+      item.append(node('span','',String(i+1)+' · '+label),node('strong','',agents[person].name));
+      return item;
+    }));
+  }
+  function actionLabel(run) {
+    if (run.status!=='completed') return '重试派单';
+    if (!run.flow || run.flow.step===3) return '交给下一位';
+    return '准备'+workflow.presets[run.flow.kind].steps[run.flow.step];
+  }
+  let relayKey;
+  function renderRelay(run) {
+    const rows=snapshot?.runs ?? [];
+    const focus=(run?.flow && rows.find(r=>r.id===run.id)) || rows.find(r=>r.flow);
+    const box=byId('relay');
+    box.hidden=!focus;
+    if (!focus) { relayKey=null; return; }
+    const {kind,step:number}=focus.flow;
+    const completed=focus.status==='completed';
+    const next=rows.find(r=>r.flow && (r.handoffOf===focus.id || r.retryOf===focus.id));
+    const enabled=Boolean(simulateSubmit || snapshot?.dispatchRoot);
+    const key=JSON.stringify([focus.id,focus.status,focus.revision,enabled,next?.id]);
+    if (key===relayKey) return;
+    relayKey=key;
+    text(byId('relay-heading'),workflow.presets[kind].name+' · 三方接力');
+    relaySteps(byId('relay-steps'),kind,number,focus.from,focus.to,completed);
+    const waiting=completed && number<3 && !next;
+    const failed=!active(focus) && !completed;
+    const state=next?'已有后续任务':waiting?'等待确认下一步':completed?'全部回报':failed?'已暂停 · '+statusLabels[focus.status]:stateLabel(focus);
+    text(byId('relay-note'),state+' · '+focus.title);
+    const action=byId('relay-action');
+    const canAdvance=(waiting || failed) && enabled && !next;
+    text(action,next?'查看后续':canAdvance?actionLabel(focus):'查看任务');
+    action.onclick=()=>canAdvance?fromHistory(focus,failed):reveal(next?.id || focus.id);
+  }
+  const toggleQueue=byId('queue-toggle'), promote=byId('queue-first'), policy=byId('queue-policy');
+  let changingQueue=false, queueError='';
+  async function changeQueue(action,values={}) {
+    if(!snapshot?.queueState || changingQueue) return;
+    changingQueue=true;
+    queueError='';
+    const body={action,...values,revision:snapshot.queueState.revision};
+    byId('queue-tools').inert=true;
+    try {
+      if(simulateQueue) simulateQueue(body);
+      else {
+        const reply=await fetch('/api/queue',{method:'POST',headers:{...auth,'Content-Type':'application/json','X-Trio-Action':'queue'},
+          body:JSON.stringify(body),signal:AbortSignal.timeout(6000)});
+        if (reply.status===409) queueError='队列刚有变化，请核对后再操作。';
+        else if (!reply.ok) queueError='无法调整队列，请检查本机派单链接。';
+        // Polling may have advanced the queue while this request was in flight.
+        // Refresh order and controls together instead of applying a stale reply.
+        await reply.text();
+        revision++;
+        clearTimeout(timer);
+        snapshotTag=null;
+        await poll();
+      }
+    } catch { queueError='操作状态待确认，请先检查队列。'; }
+    finally {
+      changingQueue=false;
+      byId('queue-tools').inert=false;
+      renderQueue(liveSelection());
+    }
+  }
+  toggleQueue.onclick=()=>changeQueue(snapshot.queueState.paused?'resume':'pause');
+  policy.onchange=()=>changeQueue('failure-policy',{enabled:policy.checked});
+  promote.onclick=()=>changeQueue('promote',{id:promote.dataset.id});
+  function renderQueue(run) {
+    byId('archive-open').hidden=!simulateSubmit && (!snapshot || snapshot.history?.limit===0);
+    byId('compose').hidden=!simulateSubmit && !snapshot?.dispatchRoot;
+    const rows=(snapshot?.runs??[]).filter(r=>active(r)&&Number.isInteger(r.position)).sort((a,b)=>a.position-b.position);
+    const state=snapshot?.queueState;
+    byId('queue').hidden=!rows.length && !state?.paused && !state?.pauseOnFailure;
+    byId('queue-tools').hidden=!state;
+    if (state) {
+      text(toggleQueue,state.paused?'继续队列':'暂停队列');
+      policy.checked=state.pauseOnFailure;
+      promote.hidden=!(run?.position>1);
+      promote.dataset.id=run?.id??'';
+      const reason=state.reason==='failure'?'上一项执行失败，队列已暂停。':'队列已暂停，运行中的任务会继续。';
+      const notice=queueError || (state.paused?reason:'');
+      text(byId('queue-notice'),notice);
+      byId('queue-notice').hidden=!notice;
+    }
+    const key=JSON.stringify([run?.id,rows.map(r=>[r.id,r.title,r.position,r.cancelling])]);
+    if(queueKey===key) return;
+    queueKey=key;
+    text(byId('queue-count'),rows.filter(r=>r.position>0).length+' 项等待');
+    byId('queue-list').replaceChildren(...rows.map(r=>{
+      const button=node('button','family-row');
+      if (r.id===run?.id) button.setAttribute('aria-current','true');
+      button.append(node('span','route',routeLabel(r.from,r.to)),node('span','family-task',r.title),
+        node('span','chip',r.cancelling?'取消中':r.position?'等待 '+r.position:stateLabel(r)));
+      button.onclick=()=>reveal(r.id);
+      return button;
+    }));
+  }
+
   function renderScene() {
     const current = liveSelection();
     const run = cue && cue.kind !== 'dispatch' ? cue.run : current;
+    renderFamily(run);
+    renderQueue(run);
+    renderRelay(run);
+    trace.render(run);
     elements.quiet.hidden = Boolean(run);
     elements.taskBar.hidden = !run;
     elements.taskFooter.hidden = !run;
@@ -151,15 +366,25 @@
       for (const actor of lineup) actors.set(actor.agent, actor);
       elements.cast.replaceChildren(...lineup.map((actor) => actor.shell));
     }
+    if (stageId !== run?.id || !run || !active(run)) stopNotice.hidden = true;
     stageId = run?.id ?? null;
+    const cancelling = run && (run.cancelling || awaiting.has(run.id));
+    const demoAction=document.getElementById("demo-finish");
+    if (demoAction) {
+      demoAction.disabled=!run || !active(run) || run.position>0;
+      byId('demo-fail').disabled=demoAction.disabled;
+    }
+    stopButton.hidden = !run || !active(run) || !(run.cancellable || cancelling);
+    stopButton.disabled = Boolean(cancelling);
+    text(stopButton, cancelling ? '取消请求中…' : '取消任务');
     for (const actor of actors.values()) actor.pet.setIdle(!run);
     if (!run) return;
 
     const phase = cue?.run.id === run.id ? cue : null;
     const returning = phase?.kind === 'return';
     const status = phase?.kind === 'dispatch' && !phase.landed ? '派单中'
-      : returning && !phase.landed ? '回报中' : statusLabels[run.status];
-    text(byId('task-route'), returning ? routeLabel(run.to, run.from) : routeLabel(run.from, run.to));
+      : returning && !phase.landed ? '回报中' : stateLabel(run);
+    text(byId('task-route'), (run.command === 'resume' ? '续接 · ' : '') + (returning ? routeLabel(run.to, run.from) : routeLabel(run.from, run.to)));
     text(byId('task-title'), run.title);
     const statusElement = byId('task-status');
     statusElement.dataset.state = run.status;
@@ -172,7 +397,7 @@
     if (returning) {
       pose(sender, phase.landed ? 'cheer' : 'ready', phase.landed ? '收到回复' : '接收回复');
       pose(worker, phase.landed ? 'cheer' : 'toss', phase.landed ? '已回报' : '正在交付');
-      text(byId('task-detail'), phase.landed ? '回复已写入历史记录' : 'ZCode 正在交回结果');
+      text(byId('task-detail'), phase.landed ? (run.metadataOnly?'已记录状态，未保存回复':'回复已写入历史记录') : agents[run.to].name + ' 正在交回结果');
     } else if (phase?.kind === 'trouble') {
       pose(sender, 'ready', '收到状态');
       pose(worker, 'trouble', statusLabels[run.status]);
@@ -180,7 +405,7 @@
     } else if (phase?.kind === 'dispatch' && !phase.landed) {
       pose(sender, 'toss', '正在派单');
       pose(worker, 'ready', '准备接收');
-      text(byId('task-detail'), 'Codex 已提交派单');
+      text(byId('task-detail'), agents[run.from].name + ' 已提交派单');
     } else {
       pose(sender, 'wait', '等待回报');
       pose(worker, activity.pose, activity.label);
@@ -261,6 +486,9 @@
     const chip = node('span', 'chip', statusLabels[run.status]);
     chip.dataset.state = run.status;
     meta.append(node('span', 'entry-route', routeLabel(run.from, run.to)), chip);
+    if (run.flow) meta.append(node('span','chip',run.flow.step+'/3 · '+workflow.presets[run.flow.kind].steps[run.flow.step-1]));
+    if (run.metadataOnly) meta.append(node('span','chip','仅记录'));
+    if (run.command === 'resume') meta.append(node('span', 'chip', '续接'));
     summary.append(meta, node('span', 'entry-title', run.title));
     const reply = run.response || run.error;
     if (reply) summary.append(node('span', 'entry-preview', reply.slice(0, 170)));
@@ -277,26 +505,167 @@
       if (run.modelId) dateLine.append(' · ' + run.modelId);
       content.append(dateLine);
     }
-    content.append(node('p', 'entry-reply', reply || statusLabels[run.status]));
+    if (run.parentId) {
+      const parent = (snapshot?.runs ?? offlineHistory).find(item => item.id === run.parentId);
+      if (parent) {
+        const link = node('button', 'parent-link', '上级任务 · ' + parent.title);
+        link.addEventListener('click', () => reveal(run.parentId));
+        content.append(link);
+      } else content.append(node('p', 'entry-date', '上级任务未在当前列表中'));
+    }
+    const facts = [];
+    if (Number.isFinite(run.durationMs)) facts.push('耗时 ' + (run.durationMs / 1000).toFixed(2) + ' 秒');
+    if (run.permissionMode) facts.push('权限 ' + run.permissionMode);
+    if (run.exitCode != null && run.exitCode !== 0) facts.push('退出码 ' + run.exitCode);
+    for (const [key, label] of [['inputTokens', '输入'], ['outputTokens', '输出']]) {
+      const n = run.usage?.[key];
+      if (Number.isSafeInteger(n)) facts.push(label + ' ' + n.toLocaleString('zh-CN') + ' tokens');
+    }
+    if (facts.length) content.append(node('p', 'entry-date', facts.join(' · ')));
+    content.append(node('p', 'entry-reply', reply || (run.metadataOnly && run.status === 'completed' ? '仅记录调用信息，未保存回复正文。' : statusLabels[run.status])));
+    if(run.truncated) content.append(node('p','failure-hint','回复过长，历史只保留了开头部分。完整内容请在原客户端查看。'));
+    const hint=window.trioJobTools.failureHint(run);
+    if (hint) content.append(node('p','failure-hint',hint));
+    const sourceId=run.retryOf || run.handoffOf;
+    if (sourceId) {
+      const source=(snapshot?.runs ?? offlineHistory).find(r=>r.id===sourceId);
+      const caption=run.retryOf?'重试自':'交接自';
+      if (source) {
+        const button=node('button','parent-link',caption+' · '+source.title);
+        button.onclick=()=>reveal(sourceId);
+        content.append(button);
+      } else content.append(node('p','entry-date',caption+' · '+sourceId.slice(0,8)));
+    }
+    if (simulateSubmit || snapshot?.dispatchRoot) {
+      const retry=run.status!=='completed';
+      const next=run.flow && snapshot.runs.find(r=>r.flow && (r.handoffOf===run.id || r.retryOf===run.id));
+      const button=node('button','entry-action',next?'查看后续':actionLabel(run));
+      button.onclick=()=>next?reveal(next.id):fromHistory(run,retry);
+      content.append(button);
+
+    }
+    content.append(trace.link(run));
     details.append(summary, content);
     item.append(details);
     return item;
   }
 
+  const search = byId('search');
+  const receiver = byId('target-filter');
+  const statusFilter = byId('state-filter');
+  const grouping = byId('group');
+  const format = n => n.toLocaleString('zh-CN');
+  const localDay = new Intl.DateTimeFormat('sv-SE');
+  const index = new WeakMap();
+  function matches(run, query) {
+    if (receiver.value && receiver.value !== run.to) return false;
+    if (statusFilter.value && statusFilter.value !== run.status) return false;
+    if (!query) return true;
+    if (!index.has(run)) index.set(run, [run.title, run.response, run.error, run.modelId,
+      run.requestedModel, run.sessionId, run.id, routeLabel(run.from, run.to)].join('\n').toLowerCase());
+    return index.get(run).includes(query);
+  }
+  function usageSummary(entries, loaded) {
+    const counted = entries.filter(r => r.usage?.inputTokens != null && r.usage?.outputTokens != null);
+    const tokens = counted.reduce((sum, r) => sum + r.usage.inputTokens + r.usage.outputTokens, 0);
+    byId('usage').hidden = !entries.length;
+    text(byId('totals'), entries.length + ' / ' + loaded + ' 条 · 用量统计' +
+      (counted.length ? ' · ' + format(tokens) + ' tokens（' + counted.length + ' 条）' : ''));
+    const groups = new Map();
+    for (const r of entries) {
+      const label = grouping.value === 'day' ? localDay.format(new Date(r.finishedAt || r.updatedAt))
+        : grouping.value === 'model' ? (r.modelId || '未回报模型') : agents[r.to].name;
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(r);
+    }
+    const cards = [];
+    for (const [label, rows] of groups) {
+      const card = node('div', 'usage-row');
+      const successes = rows.filter(r => r.status === 'completed').length;
+      const durations = rows.map(r => r.durationMs).filter(Number.isFinite);
+      const mean = durations.length ? (durations.reduce((a,b)=>a+b,0)/durations.length/1000).toFixed(1) : null;
+      card.append(node('strong','',label), node('p','', '已回报 ' + successes + '/' + rows.length +
+        (mean == null ? '' : ' · 平均耗时 ' + mean + ' 秒')));
+      const values = node('div', 'counters');
+      for (const [key, name] of [['inputTokens','输入'],['outputTokens','输出'],['cacheReadTokens','缓存读取'],['reasoningTokens','推理']]) {
+        const data = rows.map(r=>r.usage?.[key]).filter(Number.isSafeInteger);
+        values.append(node('span','',name + ' ' + (data.length ? format(data.reduce((a,b)=>a+b,0)) : '—')));
+      }
+      card.append(values);
+      cards.push(card);
+    }
+    byId('breakdown').replaceChildren(...cards);
+  }
+  function resetFilters() {
+    search.value = receiver.value = statusFilter.value = '';
+    updateHistory(snapshot?.runs ?? offlineHistory);
+  }
+  byId('clear-filters').onclick = resetFilters;
+  for (const control of [search, receiver, statusFilter, grouping]) {
+    control.addEventListener('input', () => updateHistory(snapshot?.runs ?? offlineHistory));
+  }
+
+  const stopDialog = byId('stop-dialog');
+  const stopButton = byId('stop-task');
+  const stopNotice = byId('stop-notice');
+  const awaiting = new Set();
+  let simulateStop;
+  stopButton.onclick = () => {
+    const run = snapshot?.runs.find(r => r.id === stageId);
+    if (!run?.cancellable || !active(run)) return;
+    stopDialog.dataset.task = run.id;
+    text(byId('stop-title').nextElementSibling,run.position>0?'这项任务尚未启动，确认后将从等待队列移除。':
+      simulateStop?'只会结束本页的模拟任务。':'将停止本次本地派单及其子进程。已写入的文件不会回滚，远端服务可能仍在运行。');
+    stopDialog.returnValue = '';
+    text(byId('stop-title'), routeLabel(run.from,run.to) + ' · ' + run.title);
+    stopDialog.showModal();
+  };
+  stopDialog.onclose = async () => {
+    if (stopDialog.returnValue !== 'stop') return;
+    const id = stopDialog.dataset.task;
+    if (!snapshot?.runs.some(r=>r.id === id && active(r) && r.cancellable)) return;
+    if (simulateStop) return simulateStop(id);
+    awaiting.add(id);
+    renderScene();
+    try {
+      const response = await fetch('/api/cancel/' + encodeURIComponent(id), {
+        method:'POST', headers:{...auth,'X-Trio-Action':'cancel'}, signal:AbortSignal.timeout(8000),
+      });
+      if (response.status !== 202) throw new Error();
+    } catch {
+      awaiting.delete(id);
+      if (stageId === id) {
+        stopNotice.hidden = false;
+        text(stopNotice, '无法确认取消请求，请检查任务状态和本地服务。');
+      }
+      renderScene();
+    }
+  };
+
+  const historySignatures = new WeakMap();
   function updateHistory(runs) {
-    const entries = runs.filter((run) => !active(run));
-    const key = entries.map((run) => run.id + ':' + run.status + ':' + run.finishedAt).join(',');
+    const all = runs.filter(r => !active(r));
+    for (const run of all) if (run.status==='completed') forgetDraft(run.id);
+    const query = search.value.toLowerCase().trim();
+    const entries = all.filter(r=>matches(r,query));
+    byId('filters').hidden = !all.length && !query && !receiver.value && !statusFilter.value;
+    text(byId('history-empty'), all.length ? '已载入的历史中没有匹配记录。' : '完成和中断的派单会留在这里。');
+    document.querySelector('.demo-entry').hidden = Boolean(query || receiver.value || statusFilter.value);
+    const parents = new Map(runs.map(r => [r.id, r.title]));
+    const followups=new Map(runs.filter(r=>r.flow).map(r=>[r.retryOf || r.handoffOf,r.id]));
+    const signatureOf = r => JSON.stringify([r.id, r.revision, r.status, r.updatedAt, r.finishedAt, followups.get(r.id),parents.get(r.parentId),parents.get(r.retryOf || r.handoffOf),Boolean(snapshot?.dispatchRoot)]);
+    const key = JSON.stringify([all.length, grouping.value, entries.map(signatureOf)]);
     if (key === historyKey) return;
     historyKey = key;
-
+    usageSummary(entries, all.length);
     const existing = new Map(Array.from(elements.archive.children, (item) => [item.firstElementChild.dataset.id, item]));
     entries.forEach((run, index) => {
       const item = existing.get(run.id);
-      const signature = JSON.stringify([run.status, run.response, run.error, run.modelId, run.finishedAt]);
+      const signature = signatureOf(run);
       let view = item;
-      if (!item || item.dataset.signature !== signature) {
+      if (!item || historySignatures.get(item) !== signature) {
         view = historyEntry(run);
-        view.dataset.signature = signature;
+        historySignatures.set(view, signature);
         view.firstElementChild.open = item?.firstElementChild.open ?? false;
         item?.remove();
       }
@@ -317,7 +686,11 @@
     const before = snapshot?.runs;
     const viewing = before?.find((run) => run.id === stageId && active(run));
     snapshot = next;
+    offlineHistory=[];
+    showAvailability();
+    for (const id of awaiting) if (!next.runs.some(r=>r.id===id && active(r))) awaiting.delete(id);
     setConnection('live');
+    if(next.practice) text(elements.connection,'本地演练');
     updateHistory(next.runs);
 
     const now = viewing && next.runs.find((run) => run.id === viewing.id);
@@ -335,22 +708,78 @@
     renderScene();
   }
 
+  let snapshotTag, timer, revision=0;
+  let pages=[null];
+  const pager=byId('pager');
+  function renderPages(info) {
+    byId('archive-warning').hidden=!info?.unreadable;
+    pager.hidden=!info || (!info.next && pages.length===1);
+    if (pager.hidden) return;
+    text(byId('page-status'),'第 '+pages.length+' 页 · 共 '+info.total+' 条'+(info.shortPage?' · 长记录分批显示':''));
+    byId('newer').disabled=byId('newest').disabled=pages.length===1;
+    byId('older').disabled=!info.next;
+  }
+  function goTo(next) {
+    pages=next;
+    revision++;
+    snapshotTag=null;
+    clearTimeout(timer);
+    for(const b of pager.querySelectorAll('button')) b.disabled=true;
+    text(byId('page-status'),'正在读取…');
+    poll();
+  }
+  byId('newest').onclick=()=>goTo([null]);
+  byId('newer').onclick=()=>goTo(pages.slice(0,-1));
+  byId('older').onclick=()=>{
+    if(snapshot?.history?.next) goTo([...pages,snapshot.history.next]);
+  };
+  function pauseLive(mode,message) {
+    // Keep the open form and its request ID. Prior snapshots must never
+    // authorize new actions while reconnection is pending.
+    if (snapshot) offlineHistory=snapshot.runs.filter(r=>!active(r));
+    snapshot=null;
+    snapshotTag=null;
+    clearCue();
+    setConnection(mode);
+    showAvailability(message);
+    if (stopDialog.open) stopDialog.close('dismiss');
+    renderPages(null);
+    updateHistory(offlineHistory);
+    renderScene();
+  }
+
   async function poll() {
-    let delay = 750;
+    const turn=revision;
+    const before=pages.at(-1);
+    let delay = document.hidden ? 5000 : 750;
     try {
-      const reply = await fetch('/api/live', { cache: 'no-store', signal: AbortSignal.timeout(4500) });
-      if (!reply.ok) throw new Error('Live API unavailable');
-      const next = await reply.json();
-      if (!Array.isArray(next.runs)) throw new Error('Invalid live snapshot');
-      applySnapshot(next);
+      const headers = {...auth,'X-Trio-Progress':'1'};
+      if (snapshot && snapshotTag) headers['If-None-Match']=snapshotTag;
+      const reply = await fetch(before?'/api/live?before='+encodeURIComponent(before):'/api/live', { headers, cache: 'no-store', signal: AbortSignal.timeout(4500) });
+      if (turn!==revision) return;
+      if (reply.status === 304 && snapshot) {
+        renderScene();
+      } else {
+        if (!reply.ok) throw new Error('Live API unavailable');
+        const next = await reply.json();
+        if (turn!==revision) return;
+        if (reply.status===202 && Number.isSafeInteger(next.indexing?.checked) && Number.isSafeInteger(next.indexing.entries)) {
+          pauseLive('indexing','正在建立历史索引，请稍候。');
+          text(byId('quiet-message'),'已检查 '+next.indexing.checked+' / '+next.indexing.entries+' 个目录项');
+          delay=document.hidden?5000:450;
+        } else {
+          if (!Array.isArray(next.runs)) throw new Error('Invalid live snapshot');
+          renderPages(next.history);
+          applySnapshot(next);
+          snapshotTag = reply.headers.get('ETag');
+        }
+      }
     } catch {
-      snapshot = null;
-      clearCue();
-      setConnection('lost');
-      renderScene();
+      if (turn!==revision) return;
+      pauseLive('lost','连接中断，暂时无法提交新任务。正在重连，已入队任务可能仍在运行。历史可能已过期。');
       delay = 2300;
     }
-    setTimeout(poll, delay);
+    timer=setTimeout(poll, delay);
   }
 
   elements.select.addEventListener('change', () => {
@@ -367,6 +796,22 @@
   }
 
   renderScene();
+  if (typeof window.trioOfflineDemo === 'function') {
+    connectionLabels.demo = '离线模拟';
+    emptyStates.demo = ['演示任务已完成', '重置演示可再次查看调用链。'];
+    const demo=window.trioOfflineDemo({
+      applySnapshot,setConnection,node,byId,workflow,clearCue,active,
+      select:id=>{selectedId=id;},getStageId:()=>stageId,
+    });
+    ({simulateSubmit,simulateQueue,simulateStop}=demo);
+    demo.display();
+    return;
+  }
   if (location.protocol === 'file:') setConnection('offline');
-  else poll();
+  else {
+    document.addEventListener('visibilitychange',()=>{
+      if (!document.hidden) { revision++; clearTimeout(timer); poll(); }
+    });
+    poll();
+  }
 })();

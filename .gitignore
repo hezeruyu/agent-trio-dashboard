@@ -1,1 +1,8 @@
 work/
+.env
+.env.*
+*.log
+*.jsonl
+*.sqlite*
+*.db
+node_modules/

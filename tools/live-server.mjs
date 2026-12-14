@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Read-only local live status service for the Agent Trio dashboard.
+// Local live status service for the Agent Trio dashboard.
 //
-//   node tools/live-server.mjs [--port N]
+//   node tools/live-server.mjs [--port N] [--allow-cancel] [--dispatch-root DIR]
 //
 // Binds 127.0.0.1 only. Serves:
 //   GET /api/live                      live run snapshot (no-store)
@@ -9,43 +9,44 @@
 //
 // Nothing else is reachable: no work directory, no tools, no DB, no logs.
 
+import workflow from '../src/workflow.js';
+import archiveData from '../src/archive-data.js';
+import { createHealth,createCatalog } from './health.mjs';
+import { dashboardDirectory } from './profile.mjs';
+import { createQueue } from './queue.mjs';
+import { createHash, randomUUID } from 'node:crypto';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLiveStore } from './live-store.mjs';
+import { createLiveStore,historyCursor } from './live-store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.dirname(HERE);
 
 const MIME = new Map([
   ['.html', 'text/html; charset=utf-8'],
-  ['.htm', 'text/html; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
-  ['.mjs', 'text/javascript; charset=utf-8'],
-  ['.json', 'application/json; charset=utf-8'],
-  ['.map', 'application/json; charset=utf-8'],
   ['.md', 'text/markdown; charset=utf-8'],
-  ['.txt', 'text/plain; charset=utf-8'],
   ['.png', 'image/png'],
-  ['.jpg', 'image/jpeg'],
-  ['.jpeg', 'image/jpeg'],
-  ['.gif', 'image/gif'],
   ['.webp', 'image/webp'],
-  ['.avif', 'image/avif'],
-  ['.svg', 'image/svg+xml'],
-  ['.ico', 'image/x-icon'],
-  ['.woff', 'font/woff'],
-  ['.woff2', 'font/woff2'],
-  ['.ttf', 'font/ttf'],
-  ['.otf', 'font/otf'],
-  ['.mp4', 'video/mp4'],
-  ['.webm', 'video/webm'],
 ]);
 
+// Only the shipped UI is public. An accidentally misplaced journal, config,
+// development file or install backup must not become a static resource.
+const uiFiles = new Set([
+  'index.html', 'assets/crosspet/LICENSE.md', 'assets/stage/workroom.png',
+  'src/stage.css', 'src/stage.js', 'src/composer.js', 'src/activity.js', 'src/archive-data.js',
+  'src/archive-panel.js', 'src/demo-history.js', 'src/job-tools.js',
+  'src/pet-interactions.js', 'src/pet-profiles.js', 'src/thread-data.js', 'src/workflow.js',
+]);
+export function isUiFile(relative) {
+  return uiFiles.has(relative) || /^assets\/crosspet\/(?:gpt|gemini|deepseek)\/[a-z0-9_-]+\.webp$/.test(relative);
+}
+
 function usage() {
-  return 'usage: node tools/live-server.mjs [--port N]';
+  return 'usage: node tools/live-server.mjs [--port N] [--allow-cancel] [--dispatch-root DIR]';
 }
 
 function parsePort(raw) {
@@ -55,11 +56,19 @@ function parsePort(raw) {
 
 function parseArgs(argv) {
   let portArg = null;
+  let allowCancel = false, root;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--help' || arg === '-h') {
       return { help: true };
     }
+    if (arg === '--dispatch-root') {
+      root = argv[++index];
+      if (!root?.trim() || root.startsWith('--')) return { error:'Expected project directory' };
+      allowCancel = true;
+      continue;
+    }
+    if (arg === '--allow-cancel') { allowCancel = true; continue; }
     if (arg === '--port') {
       const next = argv[index + 1];
       const parsed = parsePort(next);
@@ -79,7 +88,7 @@ function parseArgs(argv) {
 
   const envPort = process.env.PORT ? parsePort(process.env.PORT) : null;
   const port = portArg ?? envPort ?? 4318;
-  return { port };
+  return { port, allowCancel, root };
 }
 
 function send(res, status, body, headers = {}) {
@@ -113,13 +122,8 @@ function resolveStatic(filePathname) {
     return path.join(PROJECT_ROOT, 'index.html');
   }
 
-  const parts = decoded.split('/').filter((part) => part !== '');
-  if (parts.length < 2) return null;
-  if (parts.some((part) => part === '.' || part === '..' || part === '')) return null;
-  const [top] = parts;
-  if (top !== 'src' && top !== 'assets') return null;
-
-  return path.join(PROJECT_ROOT, ...parts);
+  if (!decoded.startsWith('/') || !isUiFile(decoded.slice(1))) return null;
+  return path.join(PROJECT_ROOT, decoded.slice(1));
 }
 
 function statStatic(candidate) {
@@ -144,8 +148,7 @@ function statStatic(candidate) {
     return null;
   }
   const relative = path.relative(realRoot, real);
-  const top = relative.split(path.sep)[0];
-  if (relative !== 'index.html' && top !== 'src' && top !== 'assets') return null;
+  if (!isUiFile(relative.split(path.sep).join('/'))) return null;
   return { real, stat };
 }
 
@@ -183,9 +186,9 @@ function serveStatic(req, res, pathname) {
   stream.pipe(res);
 }
 
-function buildServer(store) {
+export function buildServer(store, allowCancel = false, control = null) {
   const server = http.createServer((req, res) => {
-    handle(store, req, res).catch(() => {
+    handle(store, req, res, allowCancel, control).catch(() => {
       if (!res.headersSent) {
         sendJson(res, 500, { observedAt: new Date().toISOString(), runs: [] });
       } else {
@@ -196,14 +199,79 @@ function buildServer(store) {
   return server;
 }
 
-async function handle(store, req, res) {
+async function handle(store, req, res, allowCancel, control) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options','DENY');
+    res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+    res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
+    const authorized = control && req.headers['x-trio-key'] === control.key;
 
     if (!/^(127\.0\.0\.1|localhost)(?::\d+)?$/i.test(req.headers.host ?? '')) {
       send(res, 403, 'Forbidden', { 'Content-Type': 'text/plain; charset=utf-8' });
       return;
     }
 
+    // Cancellation requests only signal the owner. The CLI that owns this UUID
+    // decides whether the request is still timely and stops its own child.
+    if (allowCancel && req.method === 'POST') {
+      const host = req.headers.host.toLowerCase();
+      const catalog=/^\/api\/catalog\/(codex|zcode)$/.exec(req.url)?.[1];
+      const managing = req.url === '/api/queue';
+      const receipt = req.url === '/api/receipt';
+      const health = req.url === '/api/health';
+      const submitting = req.url === '/api/dispatch';
+      if ((control && !authorized) || req.headers.origin !== 'http://' + host ||
+          req.headers['x-trio-action'] !== (catalog ? 'catalog' : managing ? 'queue' : receipt ? 'receipt' : health ? 'health' : submitting ? 'dispatch' : 'cancel') ||
+          !host.endsWith(':' + req.socket.localPort)) {
+        return sendJson(res, 403, {error: 'origin'});
+      }
+      if (catalog) {
+        if (!authorized || !control.catalog) return sendJson(res,403,{error:'disabled'});
+        try { return sendJson(res,200,await control.catalog(catalog)); }
+        catch { return sendJson(res,503,{error:'catalog unavailable'}); }
+      }
+      if (health) {
+        if (!authorized || !control.health) return sendJson(res,403,{error:'disabled'});
+        try { return sendJson(res,200,await control.health()); }
+        catch { return sendJson(res,503,{error:'doctor unavailable'}); }
+      }
+      if (submitting || managing || receipt) {
+        if (!authorized || req.headers['content-type'] !== 'application/json') return sendJson(res,403,{error:'disabled'});
+        const chunks=[];
+        let bytes=0;
+        for await (const chunk of req) {
+          bytes+=chunk.length;
+          if(bytes>(submitting?160000:2048)) return sendJson(res,413,{error:'too large'});
+          chunks.push(chunk);
+        }
+        try {
+          const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          if (receipt) {
+            const known=control.queue.receipt(input);
+            return known ? sendJson(res,200,known) : sendJson(res,404,{error:'unknown receipt'});
+          }
+          if(managing) return sendJson(res,200,control.queue.control(input));
+          const id=control.queue.submit(input);
+          return sendJson(res,202,{id});
+        } catch(e) {
+          if(e.message==='conflict') return sendJson(res,409,{error:'conflict'});
+          return sendJson(res,e.message==='full'?429:400,{error:'rejected'});
+        }
+      }
+      const id = /^\/api\/cancel\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.exec(req.url)?.[1];
+      if (!id) return sendJson(res, 404, {error:'unknown request'});
+      if(control?.queue.cancel(id)) return sendJson(res,202,{requested:true});
+      const run = (await store.snapshot()).runs.find(r => r.id === id);
+      if (!run?.cancellable) return sendJson(res, 409, {error:'not active'});
+      const file = path.join(store.dir, id + '.jsonl');
+      try {
+        fs.renameSync(file + '.ready', file + '.cancel');
+      } catch {
+        return sendJson(res, 409, {error:'request unavailable'});
+      }
+      return sendJson(res, 202, {requested:true});
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       send(res, 405, 'Method Not Allowed', {
         'Content-Type': 'text/plain; charset=utf-8',
@@ -220,17 +288,56 @@ async function handle(store, req, res) {
       return;
     }
 
-    if (url.pathname === '/api/live') {
+    if (url.pathname.startsWith('/api/related/')) {
+      const related=url.pathname.slice('/api/related/'.length);
+      if (!workflow.validId(related)) return sendJson(res,400,{error:'invalid id'});
+      const thread=await store.snapshot({related});
+      if (!thread) return sendJson(res,404,{error:'history unavailable'});
+      return sendJson(res,200,thread);
+    }
+
+    if (url.pathname === '/api/live' || url.pathname === '/api/archive') {
       if (req.method === 'HEAD') {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end();
         return;
       }
+      const before=url.searchParams.get('before');
+      let archive;
+      try {
+        historyCursor(before);
+        if (url.pathname==='/api/archive') archive=archiveData.filters(url.searchParams);
+      }
+      catch { return sendJson(res,400,{error:'invalid page'}); }
       let snapshot;
       try {
-        snapshot = await store.snapshot();
+        if (!archive && req.headers['x-trio-progress']==='1') {
+          const indexing=await store.prepare?.();
+          if (indexing) return sendJson(res,202,{indexing});
+        }
+        snapshot = await store.snapshot({before,archive});
+        if (archive) return sendJson(res,200,snapshot);
       } catch {
         sendJson(res, 500, { observedAt: new Date().toISOString(), runs: [] });
+        return;
+      }
+      // A log revision changes on every reparse. Include volatile activity too,
+      // without serializing the potentially large history bodies on each poll.
+      if (authorized) {
+        snapshot.dispatchRoot=control.queue.root;
+        snapshot.practice=Boolean(control.practice);
+        snapshot.metadataOnly=Boolean(control.queue.metadataOnly);
+        snapshot.queueState=control.queue.state();
+        control.queue.annotate(snapshot.runs);
+      } else if (control) {
+        for (const run of snapshot.runs) run.cancellable=false;
+      }
+      const state = snapshot.runs.map(({response, error, ...rest}) => rest);
+      const tag = 'W/"' + createHash('sha256').update(JSON.stringify([snapshot.dispatchRoot,snapshot.practice,snapshot.metadataOnly,snapshot.queueState,snapshot.history,before,state])).digest('hex') + '"';
+      res.setHeader('ETag', tag);
+      if (req.headers['if-none-match'] === tag) {
+        res.writeHead(304, { 'Cache-Control': 'no-store' });
+        res.end();
         return;
       }
       sendJson(res, 200, snapshot);
@@ -257,17 +364,20 @@ function main() {
     return;
   }
 
-  const runDir = path.resolve(
-    process.env.AGENT_TRIO_DASHBOARD_DIR?.trim() || path.join(PROJECT_ROOT, 'work', 'live'),
-  );
+  return startLive(args);
+}
+
+export function startLive(args) {
+  const runDir = dashboardDirectory(path.join(PROJECT_ROOT, 'work', 'live'));
   const historyLimitRaw = process.env.AGENT_TRIO_HISTORY_LIMIT;
   const historyLimit = historyLimitRaw ? Number(historyLimitRaw) : 60;
 
   const store = createLiveStore({
-    dir: runDir,
+    dir: runDir, allowCancel: args.allowCancel,
     historyLimit: Number.isInteger(historyLimit) && historyLimit >= 0 ? historyLimit : 60,
   });
-  const server = buildServer(store);
+  const control=args.root ? {health:createHealth(),catalog:createCatalog(),queue:createQueue({dir:runDir,root:args.root}),key:randomUUID()} : null;
+  const server = buildServer(store, args.allowCancel,control);
 
   server.on('error', (error) => {
     process.stderr.write(`live: server error (${error?.code ?? 'error'})\n`);
@@ -278,19 +388,24 @@ function main() {
   server.listen(args.port, '127.0.0.1', () => {
     const address = server.address();
     const shown = typeof address === 'object' && address ? address.port : args.port;
-    process.stdout.write(`Agent Trio live status: http://127.0.0.1:${shown}/ (read-only)\n`);
+    if (control) {
+      process.stdout.write(`Local dispatch enabled. Keep this link private.\nhttp://127.0.0.1:${shown}/#dispatch=${control.key}\n`);
+      return;
+    }
+    process.stdout.write(`Agent Trio live status: http://127.0.0.1:${shown}/ (${args.allowCancel ? 'cancellation enabled' : 'read-only'})\n`);
   });
 
   let closing = false;
   const shutdown = () => {
     if (closing) return;
     closing = true;
+    control?.queue.close();
     // Stop accepting connections, let in-flight requests and the pending
     // process snapshot settle, then release the read-only DB handle.
     const finish = () => {
       store.close();
       server.closeAllConnections?.();
-      process.exit(0);
+      process.exitCode = 0;
     };
     server.close(finish);
     setTimeout(finish, 2500).unref();
@@ -300,6 +415,7 @@ function main() {
   });
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+  return server;
 }
 
-main();
+if (import.meta.main ?? (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))) main();

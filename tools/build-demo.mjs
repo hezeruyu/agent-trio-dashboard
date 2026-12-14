@@ -1,0 +1,252 @@
+// Bundle only public UI assets and synthetic data. This script never reads work/ or the ZCode DB.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const root = new URL('../', import.meta.url);
+const read = (name) => readFileSync(new URL(name, root), 'utf8');
+
+function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select,active,getStageId}) {
+  const now = Date.now();
+  const titles = [
+    ['zcode', 'gemini', '复核交接现场的移动端布局'],
+    ['codex', 'zcode', '准备 Windows 先行版'],
+    ['gemini', 'codex', '检查任务日志'],
+    ['codex', 'gemini', '核对历史记录的排序'],
+    ['gemini', 'zcode', '检查 Windows 安装步骤'],
+    ['zcode', 'codex', '确认调用链状态'],
+  ];
+  const runs = titles.map(([from, to, title], i) => ({
+    from,
+    to,
+    title,
+    id: String(i),
+    parentId: i === 0 ? '1' : null,
+    startedAt: new Date(now - (i + 2) * 60000 + 500).toISOString(),
+    timeoutSeconds: 600,
+    timeline: [{ phase: 'session', at: new Date(now - (i + 2) * 60000 + 1000).toISOString() }],
+    command: i === 4 ? 'resume' : 'exec',
+    at: new Date(now - (i + 2) * 60000).toISOString(),
+    requestedModel: '模拟模型',
+    activity: { kind: 'process' },
+    cancellable: true,
+    status: 'running',
+    response: '',
+    error: '',
+  }));
+  const finish = (r, i) =>
+    Object.assign(r, {
+      cancellable: false,
+      status: 'completed',
+      modelId: ['模拟 A', '模拟 B'][i % 2],
+      permissionMode: r.to === 'codex' ? 'full-access' : 'plan',
+      durationMs: 2800 + i * 300,
+      usage: { inputTokens: 320 + i * 20, outputTokens: 56 + i * 12 },
+      finishedAt: new Date(now - i * 60000).toISOString(),
+      updatedAt: new Date(now - i * 60000).toISOString(),
+      response: [
+        '已验证交接现场的手机布局。',
+        '已整理测试结果。',
+        '日志里没有任务正文。',
+        '最近完成的任务排在列表顶部。',
+        '已核对 Node.js 24 的版本要求。',
+        '父任务和子任务各有独立记录。',
+      ][i],
+    });
+  for (let i = 3; i < runs.length; i++) finish(runs[i], i);
+  function display() {
+    applySnapshot({ runs: structuredClone(runs), queueState: { ...queueState } });
+    setConnection('demo');
+  }
+  const actions = node('div', 'demo-controls');
+  const complete = node('button', '', '模拟当前任务完成');
+  complete.id = 'demo-finish';
+  const reset = node('button', '', '重置演示');
+  const fail = node('button', '', '模拟失败');
+  fail.id = 'demo-fail';
+  actions.append(complete, fail, reset);
+  byId('family').before(actions);
+  const fifo = [];
+  const queueState = { paused: false, pauseOnFailure: false, reason: null, revision: 0 };
+  let clock;
+  function pump() {
+    queueState.revision++;
+    const idle = queueState.paused && !clock;
+    fifo.forEach((r, i) => {
+      r.position = i + Number(idle);
+      r.status = r.position ? 'queued' : 'running';
+    });
+    if (fifo.length && !clock && !idle) {
+      const current = fifo[0];
+      current.startedAt = new Date().toISOString();
+      current.timeline = [{ phase: 'session', at: current.startedAt }];
+      current.activity = { kind: 'event', ...current.timeline[0] };
+      clock = setTimeout(() => settle(current.id, false), 12000);
+    }
+  }
+  const simulateQueue = ({ action, enabled, id }) => {
+    if (action === 'pause') {
+      queueState.paused = true;
+      queueState.reason = 'manual';
+    }
+    if (action === 'resume') {
+      queueState.paused = false;
+      queueState.reason = null;
+    }
+    if (action === 'failure-policy') queueState.pauseOnFailure = enabled;
+    if (action === 'promote') {
+      const index = fifo.findIndex((r) => r.id === id && r.position > 0);
+      if (index < 0) throw Error('conflict');
+      fifo.splice(clock ? 1 : 0, 0, ...fifo.splice(index, 1));
+    }
+    pump();
+    display();
+  };
+  const simulateSubmit = (job) => {
+    if (fifo.length - (clock ? 1 : 0) >= 20) throw Error('full');
+    const sourceId = job.retryOf || job.handoffOf;
+    const flow = workflow.plan(
+      job,
+      job.requestId,
+      runs.find((r) => r.id === sourceId)
+    );
+    if (flow && sourceId && runs.some((r) => r.flow && (r.retryOf === sourceId || r.handoffOf === sourceId)))
+      throw Error('conflict');
+    const r = {
+      id: job.requestId,
+      flow,
+      metadataOnly: job.metadataOnly,
+      retryOf: job.retryOf,
+      handoffOf: job.handoffOf,
+      from: job.from,
+      to: job.target,
+      requestedModel: job.model || '模拟模型',
+      title: job.title,
+      command: 'exec',
+      timeoutSeconds: job.timeout,
+      permissionMode: job.mode,
+      at: new Date().toISOString(),
+      activity: { kind: 'process' },
+      cancellable: true,
+    };
+    fifo.push(r);
+    runs.unshift(r);
+    pump();
+    clearCue();
+    select(r.id);
+    display();
+  };
+  function settle(id, cancelled, failed = false) {
+    const r = runs.find((r) => r.id === id && active(r));
+    if (!r) return;
+    const pos = fifo.indexOf(r);
+    if (pos >= 0) {
+      if (pos === 0 && clock) {
+        clearTimeout(clock);
+        clock = null;
+        if (failed && queueState.pauseOnFailure) {
+          queueState.paused = true;
+          queueState.reason = 'failure';
+        }
+      }
+      fifo.splice(pos, 1);
+      Object.assign(r, {
+        cancellable: false,
+        status: 'completed',
+        modelId: r.requestedModel,
+        durationMs: r.startedAt ? Date.now() - Date.parse(r.startedAt) : 0,
+        response: r.metadataOnly ? '' : '模拟回报 · ' + r.title + '。本次演示没有调用模型或修改文件。',
+      });
+      delete r.position;
+      pump();
+    } else finish(r, Number(r.id));
+    if (failed)
+      Object.assign(r, {
+        status: 'failed',
+        error: '模拟请求超时',
+        exitCode: 1,
+        failureKind: 'timeout',
+        usage: null,
+        response: '',
+      });
+    if (cancelled)
+      Object.assign(r, {
+        status: 'cancelled',
+        error: '已取消模拟任务',
+        exitCode: 6,
+        usage: null,
+        response: '',
+      });
+    r.finishedAt = r.updatedAt = new Date().toISOString();
+    if (r.status === 'completed') r.timeline?.push({ phase: 'reply', at: r.finishedAt });
+    runs.sort(
+      (a, b) =>
+        Number(active(b)) - Number(active(a)) ||
+        (active(a) ? 0 : Date.parse(b.finishedAt) - Date.parse(a.finishedAt))
+    );
+    display();
+  }
+  complete.onclick = () => {
+    if (!complete.disabled) settle(getStageId(), false);
+  };
+  fail.onclick = () => {
+    if (!complete.disabled) settle(getStageId(), false, true);
+  };
+  const simulateStop = (id) => settle(id, true);
+  reset.onclick = () => location.reload();
+  return { simulateQueue, simulateSubmit, simulateStop, display };
+}
+
+const scripts = [];
+const policy =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
+let html = read('index.html')
+  .replace('<head>', () => '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">')
+  .replace('<title>', '<title>离线模拟 · ')
+  .replace(
+    '<link rel="stylesheet" href="src/stage.css">',
+    () =>
+      '<style>' +
+      read('src/stage.css') +
+      '.demo-controls{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}.demo-controls button{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 11px;color:var(--lilac);cursor:pointer}.demo-controls button:first-child{background:var(--lilac);color:white}.demo-controls button:disabled{opacity:.55}</style>'
+  )
+  .replace(/<script defer src="(src\/[a-z0-9-]+\.js)"><\/script>/g, (_, name) => {
+    // Follow the dashboard's script order, including future UI modules.
+    scripts.push(read(name));
+    return '';
+  })
+  .replace(
+    '<a href="assets/crosspet/LICENSE.md" target="_blank" rel="noopener">CrossPet 角色授权与署名 <span aria-hidden="true">↗</span></a>',
+    () =>
+      '<details><summary>CrossPet 角色授权与署名</summary><pre style="white-space:pre-wrap;text-align:left;overflow-wrap:anywhere">' +
+      read('assets/crosspet/LICENSE.md').replaceAll('&', '&amp;').replaceAll('<', '&lt;') +
+      '</pre></details>'
+  );
+const assets = {};
+for (const art of ['gpt', 'deepseek', 'gemini']) {
+  for (const pose of [
+    'idle',
+    'idle-blink',
+    'listening',
+    'happy',
+    'thinking',
+    'searching',
+    'delegating',
+    'reading',
+    'pat',
+    'oops',
+  ]) {
+    const file = 'assets/crosspet/' + art + '/' + pose + '.webp';
+    try {
+      assets[file] = 'data:image/webp;base64,' + readFileSync(new URL(file, root)).toString('base64');
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+}
+if (/<script\b|<link\b|<a href="assets\//i.test(html)) throw Error('Unbundled script, stylesheet or license');
+scripts.unshift('window.trioOfflineDemo=' + example.toString() + ';');
+scripts.unshift('window.trioBundledArt=' + JSON.stringify(assets) + ';');
+html = html.replace(
+  '</body>',
+  () => '<script>' + scripts.join('\n').replaceAll('</script>', '<\\/script>') + '</script></body>'
+);
+writeFileSync(process.argv[2] || fileURLToPath(new URL('demo.html', root)), html);
