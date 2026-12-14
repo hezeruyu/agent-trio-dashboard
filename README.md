@@ -7,7 +7,11 @@
 1. 准备 Windows x64 和 [Node.js 24 或更新版本（x64）](https://nodejs.org/)。从 GitHub 克隆本仓库，或下载 ZIP **完整解压**到可写目录。准备继续开发时建议用 Git。
 2. 双击 **`Setup-All.cmd`**，阅读本机记录范围后输入 **Y** 并回车。安装器会在旁边准备 [agent-trio](https://github.com/hezeruyu/agent-trio)，校验安装文件，向三端同步 Skill，安装并打开只读看板。首选 Git，无法克隆时尝试固定版本 ZIP。已有同级源码与配套版本不一致时会停止并保留文件。
 3. 查看终端的客户端检查结果。Codex 需要登录，ZCode 需要启用模型，Antigravity 需要单独可用的 [官方 agy CLI](https://antigravity.google/docs/getting-started/)。有一端缺失时其余端仍可使用。安装不会派发真实任务，也不会从其他电脑迁移账号或路由。
-4. 重启已打开的客户端并新建对话。之后由 Skill 派单可自动唤起看板，平时手动打开用 **`Open-Dashboard.cmd`**。首次原生构建需要访问 NuGet，下载不可用时会尝试 Edge 只读窗口。只想看离线角色可直接打开 `index.html`，无需 CrossPet。
+4. 重启已打开的客户端并新建对话。之后由 Skill 派单可自动唤起看板。关闭窗口后，双击桌面的 **Agent Trio Dashboard** 可重新打开看板。快捷方式指向本目录的 **`Open-Dashboard.cmd`**，请保留此目录。重复安装会复用快捷方式，遇到其他同名快捷方式会另加编号。首次原生构建需要访问 NuGet，下载不可用时会尝试 Edge 只读窗口。只想看离线角色可直接打开 `index.html`，无需 CrossPet。
+
+**多个 Node 版本**　两个双击入口先检查 PATH 中的默认 Node。版本或架构不符时，依次检查 `%LOCALAPPDATA%\Programs\nodejs`、`%LOCALAPPDATA%\Programs\node-v*-win-x64`、`%ProgramFiles%\nodejs` 和 PATH 中的其余安装，使用首个通过检查的 x64 版本（24 或更新）。启动时会显示实际路径。入口不会下载 Node 或修改 PATH，直接在终端运行 `node` 仍使用原来的默认版本。
+
+如需指定版本，可在 PowerShell 中设置 `$env:AGENT_TRIO_NODE = 'C:\工具目录\node.exe'`（换成实际完整路径），再从同一窗口运行 `.\Open-Dashboard.cmd` 或 `.\Setup-All.cmd`。指定的版本不兼容时会停止并提示，关闭此终端即可取消临时指定。
 
 **更新与开发**　先从托盘退出旧窗口，更新源码后双击 `Open-Dashboard.cmd` 同步看板。若也要升级 Skill，请先对齐两个仓库的配套版本，再运行 `Setup-All.cmd`。安装器不会替你覆盖或拉取已有 Git 工作区。详见[换机验收与开发交接](HANDOFF.md)。
 
@@ -59,7 +63,7 @@
 原生悬浮窗使用同一套只读看板和角色素材，需要 Windows x64、Node.js 24 x64、.NET Framework 4.8、系统自带的 curl 和 tar、WebView2 Runtime 及已安装的新版 Skill。
 
 1. 在 Dashboard 目录执行 `node tools/window.mjs native`，或在启动菜单选择 5 输入 `NATIVE`。安装时从 NuGet 获取固定版本的 Microsoft.Web.WebView2 SDK，校验 SHA-256 后在本机编译，随应用副本保存运行组件和授权说明。派单时无需重新下载或编译。原生进程启动失败时尝试使用 Edge。
-2. 等待下一笔派单，或执行 `node tools/window.mjs open`（菜单 5 输入 `OPEN`）。迷你窗默认停靠在右下角。拖动顶部空白处可移动，点击角色摸头，右键打开互动菜单。点击底部任务条或展开按钮进入完整看板。手动查看历史时不会自动折叠。
+2. 等待下一笔派单，或执行 `node tools/window.mjs open`（菜单 5 输入 `OPEN`）。迷你窗默认停靠在右下角。拖动顶部空白处可移动，点击角色摸头，右键打开互动菜单。待机时不显示底部提示。点击展开按钮或运行中的任务条进入完整看板。迷你窗、完整看板和历史侧栏布局之间切换时，三位角色回到各自的默认位置。手动查看历史时不会自动折叠。
 3. 新派单会展开交接舞台。最后一项任务完成或取消后，等交接提示结束再收起。手动收起时仍显示当前任务，下一次新派单可再次展开。
 4. 点击右上角的菜单或右键系统托盘图标，可调整置顶、透明背景、整体半透明、静音和暂停自动弹出。默认静音，取消静音后回报时播放系统提示音。设置仅在本次运行中有效。隐藏到托盘后可双击图标打开看板。完全退出请选择「退出」，已开启的派单钩子仍可在下次调用时重新启动它。
 5. 更新或切换版本前先从托盘退出，再运行安装命令。`node tools/window.mjs status` 查看本机设置，`node tools/window.mjs disable` 关闭后续自动唤起，保留已安装版本和历史记录。要停止本次运行的托盘程序，仍需从菜单退出。
@@ -207,7 +211,7 @@ node tools/dispatch.mjs --title "检查项目说明" --prompt-file task.txt --pe
 
 舞台以原 CrossPet 立绘分层切换，搭配眨眼、角色身体的关键帧、状态道具和双向飞信。动作设计参照 CrossPet 1.4.2 的 [姿态切换](https://raw.githubusercontent.com/lokicorvus/crosspet/v1.4.2/app/web/index.html)与[状态特效](https://raw.githubusercontent.com/lokicorvus/crosspet/v1.4.2/app/web/effects.js)。
 
-角色立绘和互动台词来自 [CrossPet 1.4.2](https://github.com/lokicorvus/crosspet/releases/tag/v1.4.2) 和本机 CrossPet 1.4.3。后者提供 Gemini 的待机、工作、互动姿势和台词，GPT 的检索、执行和写作姿势，以及 Kimi 和 MiniMax 素材。沿用原始 WebP，按看板状态编排，台词选取自各自角色配置。角色素材和衍生部分采用 CC BY-NC-SA 4.0，各角色的原作者、设定来源及完整授权见 [CrossPet 角色授权与署名](assets/crosspet/LICENSE.md)。折射效果使用 [Nordify CSS Liquid Glass](https://github.com/nordify/css-liquid-glass)，MIT 声明保留在源文件中。
+角色立绘和互动台词来自 [CrossPet 1.4.2](https://github.com/lokicorvus/crosspet/releases/tag/v1.4.2) 和本机 CrossPet 1.4.3。后者提供 Gemini 的待机、工作、互动姿势和台词，GPT 的检索、执行和写作姿势，以及 Kimi 和 MiniMax 素材。沿用原始 WebP，按看板状态编排，台词选取自各自角色配置。角色素材和衍生部分采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)，须署名、非商业性使用并以相同方式共享，各角色的原作者、设定来源及完整授权见 [CrossPet 角色授权与署名](assets/crosspet/LICENSE.md)。折射效果使用 [Nordify CSS Liquid Glass](https://github.com/nordify/css-liquid-glass)，MIT 声明保留在源文件中。
 
 ## Windows 候选版验证
 

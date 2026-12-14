@@ -10,7 +10,8 @@ function scenario(overrides={}) {
   const calls=[];
   const options={info:{},current:()=>false,running:()=>false,ask:async()=>' y ',print:()=>{},
     source:()=>{calls.push('source');return 'skill';},
-    syncHosts:dir=>calls.push(dir),installWindow:()=>calls.push('build'),open:()=>calls.push('open')};
+    syncHosts:dir=>calls.push(dir),installWindow:()=>calls.push('build'),
+    shortcut:()=>calls.push('shortcut'),open:()=>calls.push('open')};
   return {calls,run:()=>setupAll({...options,...overrides})};
 }
 
@@ -23,13 +24,24 @@ test('empty confirmation does not fetch, install or launch',async()=>{
 test('first setup checks the Skill before building and opening the desktop',async()=>{
   const {run,calls}=scenario();
   await run();
-  assert.deepEqual(calls,['source','skill','build','open']);
+  assert.deepEqual(calls,['source','skill','build','shortcut','open']);
 });
 
 test('repeat setup still checks all hosts, without rebuilding an up-to-date window',async()=>{
   const {run,calls}=scenario({current:()=>true,running:()=>true});
   assert.equal(await run(),'current');
-  assert.deepEqual(calls,['source','skill','open']);
+  assert.deepEqual(calls,['source','skill','shortcut','open']);
+});
+
+test('failed installs create no link, an unavailable Desktop still allows launch',async()=>{
+  const failed=scenario({installWindow:()=>{throw Error('failed');}});
+  await assert.rejects(failed.run,/failed/);
+  assert.deepEqual(failed.calls,['source','skill']);
+  const messages=[];
+  const ok=scenario({shortcut:()=>{throw Error('denied');},print:m=>messages.push(m)});
+  await ok.run();
+  assert.deepEqual(ok.calls,['source','skill','build','open']);
+  assert.ok(messages.some(m=>m.includes('Open-Dashboard.cmd')));
 });
 
 test('an active outdated tray or invalid config blocks updates before sync',async()=>{
@@ -70,7 +82,7 @@ test('never replace a modified sibling or promote a corrupt download',t=>{
 });
 
 test('Windows launchers use CRLF even in a source archive',()=>{
-  for(const file of ['Setup-All.cmd','Open-Dashboard.cmd']) {
+  for(const file of ['Setup-All.cmd','Open-Dashboard.cmd','tools/run-node.cmd']) {
     const contents=readFileSync(new URL('../'+file,import.meta.url),'utf8');
     assert.match(contents,/^@echo off\r\n/i);
     assert.doesNotMatch(contents,/(?<!\r)\n/);

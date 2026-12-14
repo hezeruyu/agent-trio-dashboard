@@ -283,6 +283,7 @@ const scripts = [];
 const policy =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 let html = read('index.html')
+  .replaceAll('src="assets/agent-trio.svg"', 'src="data:image/svg+xml;base64,'+Buffer.from(read('assets/agent-trio.svg')).toString('base64')+'"')
   .replace('<head>', () => '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">')
   .replace(/<link rel="stylesheet" href="(src\/(?:glass|lens|companion|nordify-glass|ensemble|speech|office)\.css)">/g, (_, file) => '<style>' + read(file) + '</style>')
   .replace('<title>', '<title>离线模拟 · ')
@@ -299,8 +300,9 @@ let html = read('index.html')
     return '';
   })
   .replace(
-    '<a href="assets/crosspet/LICENSE.md" target="_blank" rel="noopener">CrossPet 角色授权与署名 <span aria-hidden="true">↗</span></a>',
-    () =>
+    // Standalone HTML ships without the README. Keep the credits inside the offline example.
+    '<ol class="demo-messages" id="demo-messages"></ol>',
+    list => list +
       '<details><summary>CrossPet 角色授权与署名</summary><pre style="white-space:pre-wrap;text-align:left;overflow-wrap:anywhere">' +
       read('assets/crosspet/LICENSE.md').replaceAll('&', '&amp;').replaceAll('<', '&lt;') +
       '</pre></details>'
@@ -330,6 +332,7 @@ for (const art of ['gpt', 'deepseek', 'gemini', 'kimi', 'minimax']) {
     }
   }
 }
+if (!html.includes('CC BY-NC-SA 4.0')) throw Error('Missing offline character credits');
 if (/<script\b|<link\b|<a href="assets\//i.test(html)) throw Error('Unbundled script, stylesheet or license');
 scripts.unshift('window.trioOfflineDemo=' + example.toString() + ';');
 if (process.argv.includes('--office')) scripts.unshift('window.trioOfficeSample=true;');

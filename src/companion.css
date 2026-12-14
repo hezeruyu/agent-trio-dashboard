@@ -11,14 +11,12 @@ html[data-view] :is(.pet-rail, .pet-strip) {
   border: 1px solid rgba(255, 255, 255, 0.78);
   box-shadow: 0 8px 24px -6px rgba(34, 58, 108, 0.14), inset 0 1px 0.5px rgba(255, 255, 255, 0.92), inset 0 -1px 1px rgba(130, 160, 225, 0.22);
 }
-html[data-view] .pet-rail { height: 36px; gap: 7px; padding: 0 7px 0 11px; border-radius: 13px; -webkit-app-region: drag; }
-html[data-view="stage"] .pet-rail { height: 42px; gap: 9px; padding: 0 10px 0 14px; border-radius: 15px; }
-html[data-view] .pet-orb {
-  width: 9px; height: 9px; flex: none; border-radius: 50%;
-  background: radial-gradient(circle at 32% 30%, #d8f3ff, #4a8cff 62%, #006de2);
-  box-shadow: 0 0 6px rgba(74, 140, 255, 0.48), inset 0 0.5px 1px #fff;
-}
-html[data-view][data-busy="true"] .pet-orb { animation: pet-orb-pulse 2.4s ease-in-out infinite; }
+html[data-view] .pet-rail { height: 36px; gap: 7px; padding: 0 7px 0 11px; border-radius:20px; cursor:move; flex:none; -webkit-app-region: drag; }
+html[data-view="stage"] .pet-rail { height: 42px; gap: 9px; padding: 0 10px 0 14px; }
+.trio-mark { width:32px; height:32px; flex:none; pointer-events:none }
+html[data-view] .trio-mark { width:22px; height:22px }
+html[data-view="full"] .trio-mark { width:28px; height:28px }
+html[data-view][data-busy="true"] .trio-mark { animation:mark-pulse 2.4s ease-in-out infinite }
 html[data-view] .pet-rail strong { font-weight: 620; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
 html[data-view] #pet-state {
   margin-right: auto; padding: 3px 7px; border-radius: 99px;
@@ -54,22 +52,17 @@ html[data-view] .pet-route {
   box-shadow: 0 1px 3px rgba(36, 75, 158, 0.1), inset 0 1px 0 #fff;
 }
 html[data-view] .pet-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 510; color: #1e2e4a; }
-@keyframes pet-orb-pulse {
-  0%, 100% { box-shadow: 0 0 5px rgba(74, 140, 255, 0.42), inset 0 0.5px 1px #fff; filter: brightness(1); }
-  50% { box-shadow: 0 0 11px 2px rgba(96, 158, 255, 0.82), inset 0 0.5px 1px #fff; filter: brightness(1.14); }
-}
+@keyframes mark-pulse { 50% { filter:brightness(.65) } }
 @media (prefers-reduced-motion: reduce) {
   html[data-view] .pet-rail button { transition: none; }
-  html[data-view][data-busy="true"] .pet-orb { animation: none; box-shadow: 0 0 9px 1px rgba(82, 148, 255, 0.72), inset 0 0.5px 1px #fff; }
+  html[data-view][data-busy="true"] .trio-mark { animation:none }
 }
-
 html[data-view] body { margin:0; min-width:0; min-height:100dvh }
 html[data-view] .workspace { padding:8px; margin:0 auto }
 html[data-view] .app-bar,
 html[data-view="mini"] #pet-mini,
 html[data-view="full"] :is(#pet-full,#pet-pin,.pet-strip),
 html[data-view]:not([data-view="full"]) #history-toggle { display:none }
-html[data-view] .pet-rail { cursor:move; border-radius:20px; flex:none }
 html[data-view] .pet-rail button { cursor:pointer; min-height:0 }
 html[data-view="full"] .pet-rail { height:48px; padding-inline:18px; gap:12px; position:sticky; top:6px; z-index:10 }
 html[data-view="full"] .pet-rail strong { font-size:18px }
@@ -82,7 +75,7 @@ html[data-view]:not([data-view="full"]) .workspace {
   flex-direction:column;
   gap:6px;
 }
-html[data-view]:not([data-view="full"]) :is(.archive,.workspace-footer,.connection-warning,.quiet),
+html[data-view]:not([data-view="full"]) :is(.archive,.connection-warning,.quiet),
 html[data-view]:not([data-view="full"]) .live > :not(.stage,.switch-dock) { display:none }
 html[data-view]:not([data-view="full"]) :is(.dashboard,.live,.stage) {
   display:flex;
@@ -146,9 +139,21 @@ html[data-view="mini"][data-clear] body { background:#c3d3ff }
 html[data-view="mini"][data-clear] :is(.daylight,.actor-aura,.actor-shadow) { display:none }
 html[data-view="mini"][data-clear] :is(.actor-body img,.nameplate,.pet-rail,.pet-strip) { filter:none; box-shadow:none }
 html[data-view="mini"][data-clear] .actor-body { cursor:pointer }
-html[data-view="mini"] .actor-motion { top:4px }
+/* Reserve a separate row for up to three simultaneous interaction captions. */
+html[data-view="mini"] .workroom[data-idle="true"] .cast { padding:0 1% }
+html[data-view="mini"] .workroom[data-idle="true"] .actor-motion { top:46px }
 html[data-view="mini"] .workroom[data-idle="true"] .actor-motion {--step:4px}
 html[data-view="mini"] .workroom[data-idle="true"] .actor[data-lean="1"] .actor-motion {--step:3px}
 html[data-view="mini"] .actor:is([data-pose="pat"],[data-pose="cheer"]) .actor-body { animation:mini-pat .62s ease-in-out }
-html[data-view="mini"] .pet-speech {top:0;max-width:100%;font-size:11px;padding:3px 7px;border-radius:11px}
+html[data-view="mini"] .pet-speech {
+  top:3px;
+  translate:var(--seat-offset, 0 0);
+  max-width:calc(100% - 4px);
+  padding:4px 6px;
+  font-size:11px;
+  line-height:1.35;
+  line-break:anywhere;
+  overflow-wrap:anywhere;
+  border-radius:11px;
+}
 @keyframes mini-pat { 25% {transform:scaleY(.97)} 55% {transform:translateY(-6px)} }

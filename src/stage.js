@@ -4,7 +4,7 @@
   const desktop = location.protocol === 'http:' && location.hostname === '127.0.0.1'
     && new URLSearchParams(location.search).get('desktop') === '1';
   const companion = desktop && new URLSearchParams(location.search).get('companion') === '1'
-    ? window.trioCompanion.mount(window.chrome?.webview) : null;
+    ? window.trioCompanion.mount(window.chrome?.webview, resetSeats) : null;
   const wakes = desktop && window.trioWindowFocus.tracker();
   const windowTitle = 'Agent Trio Live [' + location.port + ']';
   if (desktop) document.title = windowTitle;
@@ -24,7 +24,6 @@
   const emptyStates = {
     connecting: ['等待连接本地服务', ''],
     indexing: ['首次读取任务历史', ''],
-    live: ['当前没有活跃派单', '点击摸头，右键互动。'],
     offline: ['正在离线浏览', '启动本地服务后即可查看实时派单。'],
     lost: ['暂时无法获取实时状态', '正在尝试重新连接。'],
   };
@@ -100,7 +99,12 @@
 
   const historyToggle = byId('history-toggle');
   const archivePane = byId('archive-pane');
+  // Drag offsets belong to the current layout, never to the next set of seats.
+  function resetSeats() {
+    for (const {pet} of actors.values()) pet.resetSeat?.();
+  }
   historyToggle.onclick = () => {
+    resetSeats();
     const collapsing = !archivePane.hidden;
     archivePane.hidden = collapsing;
     historyToggle.setAttribute('aria-expanded', String(!collapsing));
@@ -108,11 +112,22 @@
       archivePane.scrollIntoView({block: 'start', behavior: motionPreference.matches ? 'instant' : 'smooth'});
   };
 
+  function updateIdleNotice() {
+    const idle = elements.workroom.dataset.idle === 'true';
+    const live = elements.connection.dataset.mode === 'live';
+    elements.quiet.hidden = !idle || live;
+    const badge = companion ? byId('pet-state') : elements.connection;
+    const hint = idle && live ? '暂无派单。点击角色摸头，右键查看更多互动。' : '';
+    if (badge.title !== hint) badge.title = hint;
+  }
+
   function setConnection(mode) {
     elements.connection.dataset.mode = mode;
     text(elements.connection, connectionLabels[mode]);
-    text(byId('quiet-title'), emptyStates[mode][0]);
-    text(byId('quiet-message'), emptyStates[mode][1]);
+    const [title, message] = emptyStates[mode] ?? ['', ''];
+    text(byId('quiet-title'), title);
+    text(byId('quiet-message'), message);
+    updateIdleNotice();
   }
 
   function makeActor(agent, identity) {
@@ -570,10 +585,10 @@
       document.title = windowTitle;
       companion?.update(null, elements.connection.dataset.mode === 'live' ? '待机' : elements.connection.textContent);
     }
-    elements.quiet.hidden = Boolean(run);
     elements.taskBar.hidden = !run;
     elements.taskFooter.hidden = !run;
     elements.workroom.dataset.idle = String(!run);
+    updateIdleNotice();
     const rows = snapshot?.runs ?? [];
     const phase = run && cue?.run.id === run.id ? cue : null;
     // Preserve the actual seats for the duration of a live receipt only.

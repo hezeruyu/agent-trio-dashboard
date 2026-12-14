@@ -11,7 +11,7 @@
     }
   }
 
-  function mount(bridge) {
+  function mount(bridge, resetSeats) {
     if (!bridge) return null;
     const root = document.documentElement;
     const byId = id => document.getElementById(id);
@@ -24,11 +24,12 @@
       state = next(prev,event);
       root.dataset.busy = String(state.busy);
       if (state.view === root.dataset.view) return;
+      if (prev.view !== state.view) resetSeats();
       root.dataset.view = state.view;
       post(state.view);
       if (prev.view === 'full') window.scrollTo(0,0);
     };
-    rail.hidden = strip.hidden = false;
+    rail.hidden = false;
     rail.insertBefore(byId('history-toggle'), byId('pet-pin'));
     rail.onmousedown = event => {
       if (!event.target.closest('button') && event.button === 0) {
@@ -43,7 +44,6 @@
     byId('pet-mini').onclick = () => change('mini');
     byId('pet-full').onclick = () => change('full');
     strip.onclick = () => change('full');
-    document.querySelector('.workspace-footer a').onclick = event => { event.preventDefault(); post('license'); };
     bridge.addEventListener('message', ({data}) => {
       if (['clear','glass','acrylic'].includes(data)) {
         root.toggleAttribute('data-clear',data === 'clear');
@@ -72,8 +72,9 @@
           if (state.busy && !fold) fold = setTimeout(idle, 900);
         }
         byId('pet-state').textContent = status;
-        strip.querySelector('.pet-route').textContent = route || '互动';
-        strip.querySelector('.pet-title').textContent = run ? run.title : '点击摸头  ·  右键互动';
+        strip.hidden = !run;
+        strip.querySelector('.pet-route').textContent = route || '';
+        strip.querySelector('.pet-title').textContent = run?.title || '';
       },
       arrived() { post('arrived'); },
     };

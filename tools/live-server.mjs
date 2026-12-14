@@ -30,13 +30,14 @@ const MIME = new Map([
   ['.js', 'text/javascript; charset=utf-8'],
   ['.md', 'text/markdown; charset=utf-8'],
   ['.png', 'image/png'],
+  ['.svg', 'image/svg+xml'],
   ['.webp', 'image/webp'],
 ]);
 
 // Only the shipped UI is public. An accidentally misplaced journal, config,
 // development file or install backup must not become a static resource.
 const uiFiles = new Set([
-  'index.html', 'assets/crosspet/LICENSE.md', 'assets/stage/workroom.png',
+  'index.html', 'assets/agent-trio.svg', 'assets/crosspet/LICENSE.md', 'assets/stage/workroom.png',
   'src/stage.css', 'src/glass.css', 'src/lens.css', 'src/handoff.js', 'src/companion.js', 'src/companion.css', 'src/window-focus.js', 'src/stage.js', 'src/composer.js', 'src/activity.js', 'src/archive-data.js',
   'src/archive-panel.js', 'src/demo-history.js', 'src/job-tools.js',
   'src/speech.js', 'src/speech.css', 'src/office.js', 'src/office.css',

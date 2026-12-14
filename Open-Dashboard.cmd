@@ -1,14 +1,9 @@
 @echo off
-setlocal
+setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
-where node.exe >nul 2>nul
-if errorlevel 1 (
-  echo Please install Node.js 24 x64 first. https://nodejs.org/
-  pause
-  exit /b 1
-)
-node.exe "%~dp0tools\open-dashboard.mjs"
-if errorlevel 1 (
-  pause
-  exit /b 1
-)
+pushd "%~dp0" || (pause & exit /b 1)
+call tools\run-node.cmd tools\open-dashboard.mjs
+set "result=%errorlevel%"
+popd
+if not "%result%"=="0" pause
+exit /b %result%

@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {desktopWindow} from './profile.mjs';
 import {edgePath,isCurrent,runWindow,setWindow} from './window.mjs';
 import {companionRunning} from './open-dashboard.mjs';
+import {reportShortcut} from './desktop-shortcut.mjs';
 import {ensureSkill,revision} from './paired-skill.mjs';
 
 function sync(dir) {
@@ -33,7 +34,7 @@ export function install({save=setWindow,verify=isCurrent,edge=edgePath}={}) {
 }
 
 export async function setupAll({ask,info,current=isCurrent,running=companionRunning,source=ensureSkill,
-  syncHosts=sync,installWindow=install,open=()=>runWindow('open'),print=console.log}) {
+  syncHosts=sync,installWindow=install,open=()=>runWindow('open'),shortcut,print=console.log}) {
   if (info.invalid) throw Error('看板关联配置异常，已保留现有设置。');
   const same=current(info);
   if (!same && running()) throw Error('请先从托盘退出旧版 Agent Trio，再重新安装，不需要停止客户端。');
@@ -44,9 +45,10 @@ export async function setupAll({ask,info,current=isCurrent,running=companionRunn
   syncHosts(dir);
   print('3/3  '+(same?'已核对本机看板版本':'安装桌面看板，首次获取 WebView2 SDK 可能需要一分钟'));
   const mode=same?'current':installWindow();
+  reportShortcut(print,shortcut);
   open();
   print('安装完成。请重启已打开的宿主，在新会话里使用 agent-trio。');
-  print('可在看板右键角色试用互动。再次打开看板请用 Open-Dashboard.cmd。');
+  print('可在看板右键角色试用互动。');
   return mode;
 }
 
@@ -54,6 +56,7 @@ async function ask() {
   console.log('Agent Trio  ·  Windows 联合安装\n');
   console.log('优先使用同级 agent-trio 源码。缺少时会从 GitHub 获取固定版本并校验。');
   console.log('同步 Codex、ZCode、Antigravity 三端 Skill，保留登录、模型路由和任务历史。');
+  console.log('安装成功后会在当前用户的桌面创建 Agent Trio Dashboard 快捷方式。');
   console.log('启用派单自动唤起和本机元数据记录，包含任务标题、模型、进度和用量。');
   console.log('直接通过 Skill 派单不记录提示词和回复正文。安装期间不会派发模型任务。');
   console.log('原生悬浮窗需要从 NuGet 获取固定版本 SDK。下载失败时可先使用 Edge 看板。\n');

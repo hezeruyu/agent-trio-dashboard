@@ -15,7 +15,6 @@ sealed class Companion : Form {
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
-    [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int key, ref int value, int length);
     [StructLayout(LayoutKind.Sequential)]
     struct Margins { public int left, right, top, bottom; }
@@ -47,21 +46,6 @@ sealed class Companion : Form {
         return Environment.ExitCode;
     }
 
-    static Icon CreateBadge() {
-        using (var b = new Bitmap(32,32))
-        using (var g = Graphics.FromImage(b))
-        using (var fill = new LinearGradientBrush(new Rectangle(0,0,32,32),Color.FromArgb(98,180,255),Color.FromArgb(60,48,220),55f))
-        using (var pen = new Pen(Color.White,2.6f)) {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.FillEllipse(fill,0,0,31,31);
-            g.DrawRectangle(pen,6,9,19,13);
-            g.DrawLines(pen,new Point[]{new Point(6,10),new Point(16,17),new Point(25,10)});
-            IntPtr handle = b.GetHicon();
-            try { using (var icon = Icon.FromHandle(handle)) return (Icon)icon.Clone(); }
-            finally { DestroyIcon(handle); }
-        }
-    }
-
     ToolStripMenuItem Item(string label, Action action) {
         var item = new ToolStripMenuItem(label);
         item.Click += delegate { action(); };
@@ -72,7 +56,7 @@ sealed class Companion : Form {
     Companion(int port) {
         home = "http://127.0.0.1:" + port + "/?desktop=1&companion=1";
         title = "Agent Trio Live [" + port + "]";
-        badge = CreateBadge();
+        badge = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Icon = badge;
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
@@ -150,6 +134,7 @@ sealed class Companion : Form {
         TransparencyKey = clear ? Color.FromArgb(195,211,255) : Color.Empty;
         Opacity = !clear && translucent.Checked ? .88 : 1;
         ApplyBackdrop(!clear && !translucent.Checked && !SystemInformation.HighContrast);
+        ApplyCorners();
         NotifyPage(clear ? "clear" : backdrop ? "acrylic" : "glass");
     }
 
@@ -162,8 +147,38 @@ sealed class Companion : Form {
         int h = Math.Min(area.Height, (int)((full ? 870 : view == "stage" ? 570 : 258)*scale));
         int left = full ? area.Left+(area.Width-w)/2 : Math.Max(area.Left,Math.Min(area.Right,anchor.X)-w);
         int top = full ? area.Top+(area.Height-h)/2 : Math.Max(area.Top,Math.Min(area.Bottom,anchor.Y)-h);
+        // Do not let the old rounded client region clip the new background.
+        // While the child is visible WinForms excludes its pixels from WM_PAINT.
+        bool resizing = Visible && ClientSize != new Size(w,h);
+        if (resizing) {
+            browser.Visible = false;
+            Region = null;
+        }
         Bounds = new Rectangle(left,top,w,h);
-        int d = (int)(40 * scale);
+        TopMost = pinned && !full;
+        pin.Checked = pinned;
+        ApplyGlass();
+        if (resizing) {
+            Invalidate();
+            Update();
+            browser.Visible = true;
+        }
+        Caption();
+    }
+
+    void ApplyCorners() {
+        // Let the compositor clip the entire surface, including the acrylic.
+        // Layered windows and older Windows versions need a region instead.
+        bool layered = TransparencyKey != Color.Empty || Opacity < 1;
+        int corners = layered ? 1 : 2; // DWMWCP_DONOTROUND / ROUND
+        int noBorder = -2; // DWMWA_COLOR_NONE
+        DwmSetWindowAttribute(Handle,34,ref noBorder,sizeof(int));
+        if (DwmSetWindowAttribute(Handle,33,ref corners,sizeof(int)) == 0 && !layered) {
+            Region = null;
+            return;
+        }
+        int w = ClientSize.Width, h = ClientSize.Height;
+        int d = Math.Min(Math.Min(w,h),(int)(40 * scale));
         using (var outline = new GraphicsPath()) {
             outline.AddArc(0,0,d,d,180,90);
             outline.AddArc(w-d,0,d,d,270,90);
@@ -172,12 +187,6 @@ sealed class Companion : Form {
             outline.CloseFigure();
             Region = new Region(outline);
         }
-        int round = 2;
-        DwmSetWindowAttribute(Handle,33,ref round,sizeof(int));
-        TopMost = pinned && !full;
-        pin.Checked = pinned;
-        ApplyGlass();
-        Caption();
     }
 
     void Caption() {
@@ -241,10 +250,6 @@ sealed class Companion : Form {
                 break;
             case "arrived":
                 if (!muted) SystemSounds.Asterisk.Play();
-                break;
-            case "license":
-                string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"..","assets","crosspet","LICENSE.md"));
-                if (File.Exists(path)) System.Diagnostics.Process.Start("notepad.exe", "\"" + path + "\"");
                 break;
         }
     }

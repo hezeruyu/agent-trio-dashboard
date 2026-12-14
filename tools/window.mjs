@@ -33,7 +33,8 @@ function bundle(native, installed = null) {
     return {name,bytes};
   });
   if (native) {
-    const source = digest.copy().update(readFileSync(join(root,'native','Companion.cs'))).digest('hex');
+    const source = digest.copy().update(readFileSync(join(root,'native','Companion.cs')))
+      .update(readFileSync(join(root,'native','agent-trio.ico'))).digest('hex');
     const stamp = {name:'native/source.sha256',bytes:Buffer.from(source)};
     if (installed) {
       const dir = join(installed,'native');

@@ -38,6 +38,7 @@ export function buildNative() {
     run(join(system,'tar.exe'),['-xf',archive,...names]);
     const exe = 'TrioCompanion.exe';
     run(compiler,['/nologo','/target:winexe','/platform:x64','/codepage:65001','/optimize+',
+      '/win32icon:'+resolve(import.meta.dirname,'../native/agent-trio.ico'),
       '/out:'+exe,...names.slice(0,2).map(p=>'/r:'+join(base,p)),resolve(import.meta.dirname,'../native/Companion.cs')]);
     return [...names,exe].map((p,i)=>({name:'native/'+nativeFiles[i],bytes:readFileSync(join(base,p))}));
   } finally {

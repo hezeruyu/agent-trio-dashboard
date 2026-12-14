@@ -968,8 +968,6 @@ a { color: var(--lilac); }
 .demo-messages small { color: #35629e; font-size: 10px; font-weight: 600; }
 .demo-messages h3 { margin: 1px 0 0; font-size: 13px; color: #1f2c44; }
 .demo-messages p { margin-top: 4px; color: #5b6d86; }
-.workspace-footer { margin-top: 18px; text-align: right; font-size: 12px; }
-.workspace-footer a { text-underline-offset: 0.22em; }
 
 @keyframes breathe {
   0%, 100% { transform: translateY(0) scale(1); }

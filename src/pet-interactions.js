@@ -68,6 +68,8 @@
     function position(x, y) {
       offset = { x, y };
       shell.style.translate = x + 'px ' + y + 'px';
+      // In mini mode keep each reaction in its own column even during a drag.
+      speech.style.setProperty('--seat-offset', -x + 'px ' + -y + 'px');
     }
 
     function resting() {
@@ -279,6 +281,15 @@
     body.addEventListener('pointerleave', () => { if (edge && !gesture) resting(); });
 
     return {
+      resetSeat() {
+        if (menuOwner === owner) closeMenu();
+        if (!idle || (!gesture && !edge && !offset.x && !offset.y)) return;
+        const pointer = gesture?.id;
+        gesture = null;
+        if (pointer != null && body.hasPointerCapture(pointer)) body.releasePointerCapture(pointer);
+        unpin();
+        scheduleIdle();
+      },
       available() {
         return idle && !sleeping && !sulking && !edge && !gesture && !menuOwner &&
           !shell.dataset.reaction && !offset.x && !offset.y;

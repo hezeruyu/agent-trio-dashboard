@@ -20,6 +20,8 @@ test('演示构建与当前脚本清单一致，合成数据独立于日志目�
   assert.doesNotMatch(html,/sensitive-test-path|<script[^>]+src=|<link rel="stylesheet"|@inject-offline-demo/i);
   assert.match(html,/Content-Security-Policy/);
   assert.match(html,/connect-src 'none'/);
+  const example=html.split('<details class="history-entry demo-entry">')[1]?.split('</details>')[0];
+  assert.ok(example?.includes('CrossPet 角色授权与署名') && example.includes('ZipZipPipe'));
   assert.match(html,/CC BY-NC-SA 4\.0/);
   assert.match(html,/window\.trioBundledArt=/);
   const script=html.match(/<script>([\s\S]+)<\/script>/)?.[1];
