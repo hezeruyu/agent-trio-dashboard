@@ -494,6 +494,37 @@
     }));
   }
 
+  const links = byId('ensemble-links');
+  let ensemble = null;
+
+  function showLinks(runs, focus) {
+    links.hidden = !ensemble;
+    elements.workroom.dataset.ensemble = ensemble?.kind ?? '';
+    if (!ensemble) return;
+    const chain = ensemble.kind === 'chain';
+    links.setAttribute('aria-label', chain ? '嵌套调用' : '同一客户端的并行派单');
+    runs.forEach((item, i) => {
+      let button = links.children[i];
+      if (!button) {
+        button = node('button', 'branch');
+        button.type = 'button';
+        button.append(node('span','route'), node('span','phase'));
+        links.append(button);
+      }
+      const route = routeLabel(item.from, item.to);
+      const inFlight = cue && !cue.landed && (cue.run.id === item.id || cue.peer?.id === item.id);
+      const state = inFlight && cue.kind === 'return' ? '回报中'
+        : inFlight && cue.kind === 'dispatch' ? '派单中'
+        : active(item) ? activityFor(item).label : stateLabel(item);
+      text(button.firstChild, route);
+      text(button.lastChild, state);
+      button.title = item.title + ' · ' + identify(item).detail;
+      button.setAttribute('aria-pressed', String(item.id === focus.id));
+      button.disabled = !active(item);
+      button.onclick = () => selectActiveRun(item.id);
+    });
+  }
+
   function renderScene() {
     const current = liveSelection();
     // Polling can retire, restart or cancel the task a cue belongs to. Drop
@@ -518,14 +549,31 @@
     elements.taskBar.hidden = !run;
     elements.taskFooter.hidden = !run;
     elements.workroom.dataset.idle = String(!run);
+    const rows = snapshot?.runs ?? [];
+    const phase = run && cue?.run.id === run.id ? cue : null;
+    // Preserve the actual seats for the duration of a live receipt only.
+    const receipt = phase && phase.kind !== 'dispatch';
+    ensemble = !run ? null : receipt ? phase.seats : window.trioEnsemble.plan(rows, run.id);
+    let routes = ensemble?.ids.map(id => rows.find(r => r.id === id)) ?? [];
+    if (routes.some(r => !r || (r.id !== run.id && (!active(r) || r.cancelling || awaiting.has(r.id))))) {
+      ensemble = null;
+      routes = [];
+    }
+    if (phase?.peer && !routes.some(r => r.id === phase.peer.id)) {
+      phase.secondFlight?.cancel();
+      phase.peer = null;
+    }
+    showLinks(routes, run);
     if (run) participants = [run.from, run.to];
-    const lineup = participants.map(agent => {
+    const members = ensemble?.members ?? participants;
+    const inbound = agent => routes.find(r => r.to === agent);
+    const lineup = members.map(agent => {
       const current = actors.get(agent);
       // Stay with the last known character between tasks. Never infer a live
       // model from this placeholder when another task arrives.
       const identity = !run && current && current.art !== 'unknown'
         ? { ...identify({modelId:current.art}), source:'形象', detail:'待机角色' }
-        : participant(agent, run, snapshot?.runs ?? []);
+        : participant(agent, inbound(agent) ?? routes[0] ?? run, rows);
       const actor = current?.art === identity.art ? current : makeActor(agent, identity);
       const requested = identity.source === '请求模型';
       const label = actor.shell.querySelector('strong');
@@ -536,7 +584,7 @@
       actor.shell.title = agents[agent].name + ' · ' + identity.detail;
       return actor;
     });
-    if (lineup.some((actor, i) => elements.cast.children[i] !== actor.shell)) {
+    if (lineup.length !== elements.cast.children.length || lineup.some((actor, i) => elements.cast.children[i] !== actor.shell)) {
       for (const actor of actors.values()) if (!lineup.includes(actor)) actor.pet.destroy();
       actors.clear();
       for (const actor of lineup) actors.set(actor.agent, actor);
@@ -553,7 +601,6 @@
     stopButton.hidden = !run || !active(run) || !(run.cancellable || cancelling);
     stopButton.disabled = Boolean(cancelling);
     text(stopButton, cancelling ? '取消请求中…' : '取消任务');
-    const phase = run && cue?.run.id === run.id ? cue : null;
     elements.workroom.dataset.handoff = phase?.kind ?? '';
     elements.workroom.toggleAttribute('data-landed', Boolean(phase?.landed));
     // Gestures belong to one cue only. Without an active handoff, retire them
@@ -561,11 +608,20 @@
     if (!phase) for (const actor of actors.values()) delete actor.shell.dataset.gesture;
     // The waiting partner gets its own restrained cue, never the playful
     // idle repertoire that belongs to an unoccupied room.
-    const waiting = run && !phase && !cancelling && active(run) ? run.from : null;
+    const waiting = run && !phase && !cancelling && active(run) ? routes[0]?.from ?? run.from : null;
     for (const actor of actors.values()) {
       actor.pet.setIdle(!run);
-      actor.shell.toggleAttribute('data-working', !cancelling && run?.status === 'running' && actor.agent === run.to &&
-        !(cue?.kind === 'dispatch' && !cue.landed));
+      const job = inbound(actor.agent) ?? (actor.agent === run?.to ? run : null);
+      const handingOff = phase && !phase.landed && [run.from,run.to,phase.peer?.to].includes(actor.agent);
+      actor.shell.toggleAttribute('data-working', job?.status === 'running' && !handingOff &&
+        !job.cancelling && !awaiting.has(job.id));
+      if (ensemble && actor.agent !== run.to && actor.agent !== run.from) {
+        if (handingOff) pose(actor, 'ready', '准备接收');
+        else if (job) {
+          const other = activityFor(job);
+          pose(actor, other.pose, other.label);
+        } else pose(actor, 'wait', '等待回报');
+      }
       actor.shell.toggleAttribute('data-waiting', Boolean(waiting) && actor.agent === waiting);
     }
     if (!run) return;
@@ -575,7 +631,8 @@
       : phase?.kind === 'dispatch' && !phase.landed ? '派单中'
       : returning && !phase.landed ? '回报中'
       : active(run) ? stateLabel(run) : statusLabels[run.status];
-    text(byId('task-route'), (run.command === 'resume' ? '续接 · ' : '') + (returning ? routeLabel(run.to, run.from) : routeLabel(run.from, run.to)));
+    const context = !ensemble ? '' : ensemble.kind === 'chain' ? '嵌套调用 · ' : '并行派单 · ';
+    text(byId('task-route'), context + (run.command === 'resume' ? '续接 · ' : '') + (returning ? routeLabel(run.to, run.from) : routeLabel(run.from, run.to)));
     text(byId('task-title'), run.title);
     const statusElement = byId('task-status');
     statusElement.dataset.state = cancelling && active(run) ? 'cancelling' : run.status;
@@ -605,7 +662,10 @@
       pose(worker, 'ready', '准备接收');
       text(byId('task-detail'), agents[run.from].name + ' 已提交派单');
     } else {
-      pose(sender, 'wait', run.position > 0 ? '等待队列' : '等待回报');
+      if (ensemble?.kind === 'chain' && inbound(run.from)) {
+        const parent = activityFor(inbound(run.from));
+        pose(sender, parent.pose, parent.label);
+      } else pose(sender, 'wait', run.position > 0 ? '等待队列' : '等待回报');
       pose(worker, activity.pose, activity.label);
       text(byId('task-detail'), activity.detail);
     }
@@ -617,6 +677,7 @@
     if (cue.frame) cancelAnimationFrame(cue.frame);
     cue.receipt?.removeAttribute('data-received');
     cue.flight?.cancel();
+    cue.secondFlight?.cancel();
     cue = null;
     elements.flight.replaceChildren();
     for (const actor of actors.values()) delete actor.shell.dataset.gesture;
@@ -642,6 +703,7 @@
     const target = phase.kind === 'return' ? phase.run.from : phase.run.to;
     const actor = actors.get(target);
     if (actor && phase.flight) actor.shell.dataset.gesture = 'catch';
+    if (phase.peer && phase.secondFlight) actors.get(phase.peer.to).shell.dataset.gesture = 'catch';
     renderScene();
     // A slow paint must not shorten the reaction or erase it before landing.
     linger(phase, phase.kind === 'return' ? 1580 : 630);
@@ -671,21 +733,36 @@
     const origin = from.shell.querySelector('.actor-motion').getBoundingClientRect();
     const destination = to.shell.querySelector('.actor-motion').getBoundingClientRect();
     if (!room.width || !room.height) return deliver(phase);
+    const direction = destination.left > origin.left ? 1 : -1;
+    from.shell.style.setProperty('--toward', direction);
+    to.shell.style.setProperty('--toward', -direction);
     from.shell.dataset.gesture = 'send';
     to.shell.dataset.gesture = 'expect';
     const frames = window.trioHandoff.arc(room, origin, destination, isReturn);
+    if (phase.peer) {
+      const peer = actors.get(phase.peer.to);
+      const dest = peer.shell.querySelector('.actor-motion').getBoundingClientRect();
+      peer.shell.dataset.gesture = 'expect';
+      peer.shell.style.setProperty('--toward', dest.left > origin.left ? -1 : 1);
+      const path = window.trioHandoff.arc(room, origin, dest, false);
+      phase.secondFlight = window.trioHandoff.launch(elements.flight, path, false, () => {});
+    }
     phase.flight = window.trioHandoff.launch(elements.flight, frames, isReturn, () => deliver(phase));
   }
 
-  function startCue(kind, run) {
+  function startCue(kind, run, peer = null) {
     clearCue();
-    const phase = { kind, run, landed: false };
+    const seats = ensemble?.ids.includes(run.id) ? ensemble : null;
+    const phase = { kind, run, peer, seats, landed: false };
     cue = phase;
     text(elements.announcement, routeLabel(run.from, run.to) + ' · ' + run.title +
       ' · ' + (kind === 'dispatch' ? '已派单' : statusLabels[run.status]));
     renderScene();
     if (cue !== phase) return;
-    if (desktop && kind === 'dispatch') wakes.started(run.id);
+    if (desktop && kind === 'dispatch') {
+      wakes.started(run.id);
+      if (phase.peer) wakes.started(phase.peer.id);
+    }
     if (kind === 'dispatch' || kind === 'return') flyEnvelope(phase);
     else linger(phase, kind === 'cancelled' ? 1680 : 2650);
   }
@@ -956,7 +1033,9 @@
 
   function applySnapshot(next) {
     const before = snapshot?.runs;
-    const viewing = before?.find((run) => run.id === stageId && active(run));
+    // During a receipt the surviving branch is still visible and can finish too.
+    const watched = cue?.seats?.ids.includes(selectedId) ? selectedId : stageId;
+    const viewing = before?.find((run) => run.id === watched && active(run));
     snapshot = next;
     offlineHistory=[];
     showAvailability();
@@ -965,27 +1044,39 @@
     if(next.practice) text(elements.connection,'本地演练');
     updateHistory(next.runs);
 
-    // Never replay history on load or reconnect. Only the person watching this
-    // task sees its return, even when another task finishes in parallel.
+    // Only visible routes are eligible for a live receipt. History never replays.
     const visible = Boolean(before) && document.visibilityState === 'visible';
     const now = Date.now();
     // The one-shot desktop wake targets exactly one dispatch, including a
     // cold first snapshot. A normal page load never replays existing runs.
     const focus = desktop && wakes.next(next, !document.hidden, now);
+    const dispatch = run => startCue('dispatch', run,
+      window.trioEnsemble.coStart(before, next.runs, run.id, visible, now));
     if (focus?.action === 'dispatch') {
       selectedId = focus.id;
-      return startCue('dispatch', next.runs.find(r => r.id === focus.id));
+      return dispatch(next.runs.find(r => r.id === focus.id));
     } else if (focus?.action === 'receipt' && viewing?.id !== focus.id) {
       reveal(focus.id);
     }
     const finished = viewing && next.runs.find(run => run.id === viewing.id);
     const outcome = viewing && window.trioHandoff.decide({previous:viewing, current:finished, visible, now});
-    if (outcome) return startCue(outcome, finished);
+    if (outcome) {
+      const peer = ensemble?.ids.find(id => id !== viewing.id);
+      if (outcome !== 'dispatch' && peer && next.runs.some(r => r.id === peer && active(r))) selectedId = peer;
+      return startCue(outcome, finished);
+    }
+    if (visible && viewing && ensemble && (!cue || cue.landed) && finished && active(finished)) {
+      const peer = ensemble.ids.find(id => id !== viewing.id);
+      const previous = before.find(r => r.id === peer);
+      const current = next.runs.find(r => r.id === peer);
+      const result = window.trioHandoff.decide({previous, current, visible, now});
+      if (result && result !== 'dispatch') return startCue(result, current);
+    }
     const incoming = next.runs.find(run => run.id === selectedId && active(run)) ?? next.runs.find(active);
     if (cue?.kind === 'dispatch' && cue.run.id !== incoming?.id) clearCue();
     const previous = incoming && before?.find(run => run.id === incoming.id);
     if (!cue && window.trioHandoff.decide({previous, current:incoming, visible, now}) === 'dispatch') {
-      return startCue('dispatch', incoming);
+      return dispatch(incoming);
     }
     renderScene();
   }

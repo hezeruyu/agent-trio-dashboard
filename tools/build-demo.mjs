@@ -70,7 +70,9 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
   fail.id = 'demo-fail';
   const send = node('button', '', '模拟派单 · Codex → ZCode');
   send.id = 'demo-send';
-  actions.append(send, complete, fail, reset);
+  const parallel = node('button', '', '模拟并行派单');
+  parallel.id = 'demo-parallel';
+  actions.append(send, parallel, complete, fail, reset);
   byId('family').before(actions);
   const fifo = [];
   const queueState = { paused: false, pauseOnFailure: false, reason: null, revision: 0 };
@@ -95,6 +97,7 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
       r.status = r.position ? 'queued' : 'running';
     });
     send.disabled = Boolean(fifo.length || idle);
+    parallel.disabled = send.disabled || runs.some(r => r.parallel && active(r));
     if (fifo.length && !clock && !idle) {
       const current = fifo[0];
       current.startedAt = new Date().toISOString();
@@ -183,6 +186,12 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
       });
       delete r.position;
       pump();
+    } else if (r.parallel) {
+      Object.assign(r, {
+        status:'completed', cancellable:false, durationMs:Date.now() - Date.parse(r.startedAt),
+        response: r.to === 'zcode' ? '核对完成，三方模型标识均可区分。' : '动效检查完成，已核对两条交接路线。',
+      });
+      parallel.disabled = send.disabled || runs.some(item => item.parallel && active(item));
     } else finish(r, Number(r.id));
     if (failed)
       Object.assign(r, {
@@ -210,6 +219,37 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
     );
     display();
   }
+  // Independent simulated clients. Do not change the serial dispatch queue.
+  parallel.onclick = () => {
+    if (parallel.disabled) return;
+    parallel.disabled = true;
+    const at = new Date().toISOString();
+    const pair = [
+      ['zcode','deepseek-v4.1-flash','核对看板里的模型标识'],
+      ['gemini','gemini-4-carbon-low','检查交接动效与两条路线'],
+    ].map(([to, modelId, title], i) => {
+      const r = {
+        id:crypto.randomUUID(), from:'codex', to, modelId, modelSource:'reported', title, parallel:true,
+        at, startedAt:at, status:'running', command:'exec', cancellable:true,
+        activity:{kind:'event', phase:'session', at}, timeline:[{phase:'session', at}],
+      };
+      const advance = (phase, delay) => setTimeout(() => {
+        if (!active(r)) return;
+        const event = {phase, at:new Date().toISOString()};
+        r.timeline.push(event);
+        r.activity = {kind:'event', ...event};
+        display();
+      }, delay);
+      advance(i ? 'processing' : 'search', 2300);
+      advance('reply', i ? 12500 : 7100);
+      setTimeout(() => settle(r.id, false), i ? 15100 : 9400);
+      return r;
+    });
+    clearCue();
+    runs.unshift(...pair);
+    select(pair[0].id);
+    display();
+  };
   send.onclick = () => simulateSubmit({
     requestId: crypto.randomUUID(), from: 'codex', target: 'zcode',
     title: '检查桌面看板的交接状态', model: 'deepseek-v4.1-flash',
@@ -231,7 +271,7 @@ const policy =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 let html = read('index.html')
   .replace('<head>', () => '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">')
-  .replace(/<link rel="stylesheet" href="(src\/(?:glass|lens|companion)\.css)">/g, (_, file) => '<style>' + read(file) + '</style>')
+  .replace(/<link rel="stylesheet" href="(src\/(?:glass|lens|companion|nordify-glass|ensemble)\.css)">/g, (_, file) => '<style>' + read(file) + '</style>')
   .replace('<title>', '<title>离线模拟 · ')
   .replace(
     '<link rel="stylesheet" href="src/stage.css">',

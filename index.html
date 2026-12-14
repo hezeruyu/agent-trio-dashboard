@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="src/glass.css">
   <link rel="stylesheet" href="src/lens.css">
   <link rel="stylesheet" href="src/companion.css">
+  <link rel="stylesheet" href="src/nordify-glass.css">
+  <link rel="stylesheet" href="src/ensemble.css">
   <script defer src="src/demo-history.js"></script>
   <script defer src="src/pet-profiles.js"></script>
   <script defer src="src/pet-interactions.js"></script>
@@ -23,7 +25,10 @@
   <script defer src="src/handoff.js"></script>
   <script defer src="src/window-focus.js"></script>
   <script defer src="src/companion.js"></script>
+  <script defer src="src/ensemble.js"></script>
+  <script defer src="src/nordify-glass.js"></script>
   <script defer src="src/stage.js"></script>
+  <script defer src="src/material.js"></script>
 </head>
 <body>
   <svg class="aurora" viewBox="0 0 1600 1000" preserveAspectRatio="none" aria-hidden="true">
@@ -51,6 +56,7 @@
     <header class="app-bar">
       <span class="brand"><i class="envelope" aria-hidden="true"></i>Agent Trio</span>
       <span class="connection" id="connection" data-mode="connecting">正在连接</span>
+      <button hidden class="glass-button" type="button" id="optics" aria-label="玻璃折射" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2Q4 11 4 15a8 8 0 0 0 16 0Q20 11 12 2Z M8 15q0 3 3 3"/></svg></button>
       <button class="glass-button" type="button" id="history-toggle" aria-controls="archive-pane" aria-expanded="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v5l3 2"/></svg>历史记录</button>
       <button hidden type="button" id="compose" class="primary">＋ 新建派单</button>
     </header>
@@ -72,6 +78,7 @@
             <span class="status" id="task-status"></span>
           </header>
 
+          <div id="ensemble-links" class="ensemble-links" role="group" aria-label="切换协作任务" hidden></div>
           <div class="workroom" id="workroom">
             <div class="link-signal" aria-hidden="true"><i class="envelope"></i></div>
             <div class="quiet" id="quiet">

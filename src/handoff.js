@@ -63,10 +63,9 @@
       layer.append(carrier);
       const animation = carrier.animate(frames, { duration, delay, fill: 'backwards' });
       animations.push(animation);
-      animation.onfinish = () => carrier.remove();
+      animation.onfinish = animation.oncancel = () => carrier.remove();
       return animation;
     };
-    layer.replaceChildren();
     for (let i = 5; i > 0; i--) track('wake', 165 + 29 * i, 9 - i);
     const letter = track('envelope' + (returning ? ' returning' : ''), 165);
     letter.finished.then(onLand, () => {});
