@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="src/companion.css">
   <link rel="stylesheet" href="src/nordify-glass.css">
   <link rel="stylesheet" href="src/ensemble.css">
+  <link rel="stylesheet" href="src/speech.css">
   <script defer src="src/demo-history.js"></script>
   <script defer src="src/pet-profiles.js"></script>
   <script defer src="src/pet-interactions.js"></script>
@@ -27,6 +28,7 @@
   <script defer src="src/companion.js"></script>
   <script defer src="src/ensemble.js"></script>
   <script defer src="src/nordify-glass.js"></script>
+  <script defer src="src/speech.js"></script>
   <script defer src="src/stage.js"></script>
   <script defer src="src/material.js"></script>
 </head>
@@ -56,6 +58,7 @@
     <header class="app-bar">
       <span class="brand"><i class="envelope" aria-hidden="true"></i>Agent Trio</span>
       <span class="connection" id="connection" data-mode="connecting">正在连接</span>
+      <button class="glass-button" type="button" id="preview-replies" aria-label="气泡显示回复原文" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V7a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-5 4Z M8 9h9m-9 4h5"/></svg></button>
       <button hidden class="glass-button" type="button" id="optics" aria-label="玻璃折射" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2Q4 11 4 15a8 8 0 0 0 16 0Q20 11 12 2Z M8 15q0 3 3 3"/></svg></button>
       <button class="glass-button" type="button" id="history-toggle" aria-controls="archive-pane" aria-expanded="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v5l3 2"/></svg>历史记录</button>
       <button hidden type="button" id="compose" class="primary">＋ 新建派单</button>
@@ -308,6 +311,7 @@
         </button>
       </div>
       <div class="actor-prop" aria-hidden="true"><i></i><i></i><i></i></div>
+      <p class="live-speech" hidden><b></b><span></span></p>
       <p class="pet-speech" role="status" hidden></p>
       <div class="nameplate"><strong></strong><span><b></b><em></em></span><button class="pet-options" type="button" aria-expanded="false">⋯</button></div>
     </section>

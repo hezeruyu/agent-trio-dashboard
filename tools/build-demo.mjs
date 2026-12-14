@@ -271,7 +271,7 @@ const policy =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 let html = read('index.html')
   .replace('<head>', () => '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">')
-  .replace(/<link rel="stylesheet" href="(src\/(?:glass|lens|companion|nordify-glass|ensemble)\.css)">/g, (_, file) => '<style>' + read(file) + '</style>')
+  .replace(/<link rel="stylesheet" href="(src\/(?:glass|lens|companion|nordify-glass|ensemble|speech)\.css)">/g, (_, file) => '<style>' + read(file) + '</style>')
   .replace('<title>', '<title>离线模拟 · ')
   .replace(
     '<link rel="stylesheet" href="src/stage.css">',

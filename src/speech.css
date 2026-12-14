@@ -1,0 +1,58 @@
+.actor > .live-speech {
+  --c: #4338ca;
+  --bg: rgba(255, 255, 255, 0.86);
+  --bd: rgba(99, 102, 241, 0.24);
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -100%);
+  box-sizing: border-box;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: max-content;
+  max-width: min(94%, 260px);
+  max-height: 50px;
+  padding: 6px 11px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--bd);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  font: 400 12px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  color: #1e293b;
+  pointer-events: none;
+  z-index: 10;
+  animation: speech-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.actor > .live-speech[hidden] { display: none; }
+.actor > .live-speech[data-kind="reply"] { --c: #047857; --bg: rgba(240, 253, 244, 0.9); --bd: rgba(16, 185, 129, 0.32); }
+.actor > .live-speech[data-kind="issue"] { --c: #b45309; --bg: rgba(255, 251, 235, 0.92); --bd: rgba(245, 158, 11, 0.35); }
+.actor > .live-speech::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  background: var(--bg);
+  border-right: 1px solid var(--bd);
+  border-bottom: 1px solid var(--bd);
+  transform: translateX(-50%) rotate(45deg);
+}
+.actor > .live-speech > b { flex-shrink: 0; font-weight: 600; color: var(--c); }
+.actor > .live-speech > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; }
+@keyframes speech-in { from { opacity: 0; transform: translate(-50%, calc(-100% + 5px)) scale(0.96); } }
+@media (prefers-reduced-motion: reduce) { .actor > .live-speech { animation: none; } }
+
+/* A fixed lane keeps the landing coordinates stable across progress events. */
+html:not([data-view="mini"]) .workroom[data-idle="false"] .actor-motion { top:54px }
+html:not([data-view="mini"]) .workroom[data-idle="false"] .actor-prop { top:calc(15% + 35px) }
+.actor > .live-speech { top:45px; border-radius:17px; font-family:var(--body-font); }
+.actor > .live-speech > span { min-width:0; overflow-wrap:anywhere }
+.actor:has(.pet-speech:not([hidden])) > .live-speech,
+html[data-view="mini"] :is(.live-speech,#preview-replies) { display:none }
+.app-bar #preview-replies { width:44px; padding:0 }
+.app-bar #preview-replies[aria-pressed=true] { color:#047857; background:#edfff7dc }
+@container (width < 480px) {
+  .actor > .live-speech { padding:5px 7px; gap:4px; font-size:11px }
+}

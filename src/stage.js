@@ -131,6 +131,7 @@
     shell.dataset.art = art;
     shell.querySelector('.nameplate b').textContent = agents[agent].name;
     const actor = {agent, art, shell, frames:shell.querySelectorAll('.pose'), caption:shell.querySelector('.nameplate em'), frame:0};
+    actor.speech = shell.querySelector('.live-speech');
     if (art === 'unknown') {
       shell.querySelector('.pet-options').hidden = true;
       shell.querySelector('.actor-body').hidden = true;
@@ -494,6 +495,36 @@
     }));
   }
 
+  // Reply previews are scoped to this window. Automatic desktop wakes and
+  // live links start with status-only bubbles, even after a previous opt-in.
+  const preview = byId('preview-replies');
+  if (companion) byId('pet-rail').insertBefore(preview, historyToggle);
+  let allowPreview = typeof window.trioOfflineDemo === 'function';
+  function labelPreview() {
+    preview.setAttribute('aria-pressed', String(allowPreview));
+    preview.title = allowPreview ? '气泡显示回复原文 · 点击隐藏' : '仅显示动态 · 点击允许本窗口显示回复首行';
+  }
+  labelPreview();
+  preview.onclick = () => {
+    allowPreview = !allowPreview;
+    labelPreview();
+    renderScene();
+  };
+
+  function speak(actor, line) {
+    const box = actor.speech;
+    if (!line) {
+      box.hidden = true;
+      text(box.lastChild, '');
+      return;
+    }
+    box.dataset.kind = line.kind;
+    text(box.firstChild, {reply:'原文', issue:'提醒', status:'动态'}[line.kind]);
+    text(box.lastChild, line.text);
+    box.hidden = false;
+  }
+  let expiry;
+
   const links = byId('ensemble-links');
   let ensemble = null;
 
@@ -608,10 +639,20 @@
     if (!phase) for (const actor of actors.values()) delete actor.shell.dataset.gesture;
     // The waiting partner gets its own restrained cue, never the playful
     // idle repertoire that belongs to an unoccupied room.
+    clearTimeout(expiry);
+    const now = Date.now();
+    let nextExpiry = Infinity;
     const waiting = run && !phase && !cancelling && active(run) ? routes[0]?.from ?? run.from : null;
     for (const actor of actors.values()) {
       actor.pet.setIdle(!run);
       const job = inbound(actor.agent) ?? (actor.agent === run?.to ? run : null);
+      const line = !document.hidden && run && window.trioSpeech.line({
+        agent:actor.agent, job, run, phase, now, cancelling,
+        pose:job && activityFor(job).pose, target:agents[run.to].name,
+        allowPreview:allowPreview && !snapshot?.metadataOnly,
+      });
+      speak(actor, line);
+      if (line?.until) nextExpiry = Math.min(nextExpiry, line.until);
       const handingOff = phase && !phase.landed && [run.from,run.to,phase.peer?.to].includes(actor.agent);
       actor.shell.toggleAttribute('data-working', job?.status === 'running' && !handingOff &&
         !job.cancelling && !awaiting.has(job.id));
@@ -624,6 +665,8 @@
       }
       actor.shell.toggleAttribute('data-waiting', Boolean(waiting) && actor.agent === waiting);
     }
+    // Offline demonstrations have no polling clock to expire old activity.
+    if (Number.isFinite(nextExpiry)) expiry = setTimeout(renderScene, Math.max(1, nextExpiry - Date.now()));
     if (!run) return;
 
     const returning = phase?.kind === 'return';
@@ -1176,7 +1219,8 @@
   }
   motionPreference.addEventListener('change', retireMotion);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) retireMotion();
+    if (document.hidden) clearCue();
+    renderScene();
   });
 
   renderScene();
