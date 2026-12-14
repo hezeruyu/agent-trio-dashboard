@@ -94,7 +94,7 @@
 
           <div class="task-footer" id="task-footer" hidden>
             <div class="model-info"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5M12 12v10"/></svg><div><p id="task-model"></p><p id="task-detail"></p></div></div>
-            <div id="run-clock" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2"/></svg><span id="run-elapsed"></span><button type="button" id="trace-live">时间线</button></div>
+            <div id="run-clock" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2"/></svg><div class="clock-lines"><span id="run-elapsed"></span><small id="quiet-notice" role="status" hidden title="长时间思考或执行工具也可能没有新动态。提醒不会中止任务。"></small></div><button type="button" id="trace-live">时间线</button></div>
             <button type="button" id="stop-task" hidden>取消任务</button>
           </div>
           <p id="stop-notice" role="status" hidden></p>
@@ -263,8 +263,8 @@
         <label class="wide">工作子目录<input name="subdir" value="." maxlength="500"></label>
         <label>总时长上限
           <select id="time-preset" aria-describedby="time-note">
-            <option value="600">10 分钟</option><option value="3600">1 小时</option>
-            <option value="14400">4 小时</option><option value="0">不限时</option>
+            <option value="0" selected>不限时</option><option value="600">10 分钟</option><option value="3600">1 小时</option>
+            <option value="14400">4 小时</option>
             <option value="custom">自定义秒数</option>
           </select>
         </label>

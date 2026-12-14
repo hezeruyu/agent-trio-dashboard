@@ -47,6 +47,8 @@ for(const from of agents) for(const to of agents) if(from!==to) {
       assert.equal(r.from,from); assert.equal(r.to,to); assert.equal(r.status,'completed');
       assert.equal(r.response,r.metadataOnly?'':'MOCK-ANSWER');
       assert.equal(r.parentId,null);
+      assert.equal(r.timeoutSeconds,0);
+      assert.equal(r.idleTimeoutSeconds,0);
       if (to==='gemini') assert.equal(r.modelSource,'reported');
       if (to==='zcode' && r.modelId) assert.equal(r.modelSource,'requested');
       if(to!=='zcode') assert.equal(r.usage.inputTokens,to==='codex'?25:13);
@@ -184,7 +186,8 @@ test('时间线记录事件类别和超时，不写入中间内容或工具参�
   const all=await rows();
   const codex=all.find(r=>r.to==='codex');
   const gemini=all.find(r=>r.to==='gemini');
-  assert.equal(codex.timeoutSeconds,600);
+  assert.equal(codex.timeoutSeconds,0);
+  assert.equal(gemini.timeoutSeconds,0);
   assert.deepEqual(codex.timeline.map(x=>x.phase),['tool','reply','session','reply']);
   assert.deepEqual(gemini.timeline.map(x=>x.phase),['session','reply']);
   for (const r of all){

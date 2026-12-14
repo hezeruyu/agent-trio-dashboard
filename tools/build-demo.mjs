@@ -21,7 +21,7 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
     id: String(i),
     parentId: i === 0 ? '1' : null,
     startedAt: new Date(now - (i + 2) * 60000 + 500).toISOString(),
-    timeoutSeconds: 600,
+    timeoutSeconds: 0,
     timeline: [{ phase: 'session', at: new Date(now - (i + 2) * 60000 + 1000).toISOString() }],
     command: i === 4 ? 'resume' : 'exec',
     at: new Date(now - (i + 2) * 60000).toISOString(),
@@ -230,7 +230,7 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
     ].map(([to, modelId, title], i) => {
       const r = {
         id:crypto.randomUUID(), from:'codex', to, modelId, modelSource:'reported', title, parallel:true,
-        at, startedAt:at, status:'running', command:'exec', cancellable:true,
+        at, startedAt:at, timeoutSeconds:0, status:'running', command:'exec', cancellable:true,
         activity:{kind:'event', phase:'session', at}, timeline:[{phase:'session', at}],
       };
       const advance = (phase, delay) => setTimeout(() => {
@@ -253,7 +253,7 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
   send.onclick = () => simulateSubmit({
     requestId: crypto.randomUUID(), from: 'codex', target: 'zcode',
     title: '检查桌面看板的交接状态', model: 'deepseek-v4.1-flash',
-    mode: 'plan', timeout: 60, idleTimeout: 0,
+    mode: 'plan', timeout: 0, idleTimeout: 0,
   });
   complete.onclick = () => {
     if (!complete.disabled) settle(getStageId(), false);

@@ -77,7 +77,10 @@
 #task-model:not(:empty){padding:0;border:0;color:var(--ink);font-weight:600;font-size:13px}
 #task-detail{font-size:12px;color:var(--muted)}
 #run-clock{padding:0;flex:auto;gap:8px;font-size:13px;min-width:0}
-#run-elapsed{flex:1}
+.clock-lines { flex:1; min-width:0 }
+#quiet-notice { display:block; width:fit-content; border-radius:12px; padding:2px 8px; font-size:12px; margin-top:3px }
+#quiet-notice[data-level=yellow], #ensemble-links .branch .phase[data-level=yellow] { color:#704b00; background:#fff1af }
+#quiet-notice[data-level=orange], #ensemble-links .branch .phase[data-level=orange] { color:#8b3502; background:#ffd9b6 }
 #trace-live{color:var(--lilac)}
 #stop-task:hover{color:#94243f;background:#ffe9f2}
 #stop-notice{padding:0 28px 14px}

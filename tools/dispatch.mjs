@@ -66,7 +66,7 @@ export async function dispatch(options, queued) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const command = options['session-id'] ? 'resume' : 'exec';
   if (!queued) record('dispatch', {
-    command, metadataOnly, timeoutSeconds:Number(options.timeout ?? 600),
+    command, metadataOnly, timeoutSeconds:Number(options.timeout ?? 0),
     idleTimeoutSeconds:Number(options['idle-timeout'] ?? 0), parentId: process.env.AGENT_TRIO_PARENT_ID ?? null,
     from: options.from, to: options.target, title: redact(options.title.trim()), requestedModel: options.model ? redact(options.model) : null,
     launcherPid: process.pid, launcherStartedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
@@ -75,6 +75,7 @@ export async function dispatch(options, queued) {
 
   const trio = skillEntry(env);
   const args = [trio, command, '--from', options.from, '--target', options.target, '--json'];
+  if (options.timeout === undefined) args.push('--timeout', '0');
   if (command === 'resume') args.push('--session-id', options['session-id']);
   if (options.cwd || command === 'exec') args.push('--cwd', resolve(options.cwd ?? '.'));
   for (const key of supportedOptions.filter((key) => key !== 'cwd')) {

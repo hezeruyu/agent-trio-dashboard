@@ -16,6 +16,17 @@
       (n >= 3600 ? part(Math.floor(n / 3600)) + ':' : '') + part(Math.floor(n / 60) % 60) + ':' + part(n % 60)
     );
   }
+  // This only describes the last visible evidence. A quiet client may still
+  // be thinking or working on a tool, and the renderer cannot stop a task.
+  function quietNotice(run, now = Date.now()) {
+    if (run?.status !== 'running' || !run.startedAt || run.cancelling || run.position > 0) return null;
+    const times = [run.startedAt, run.updatedAt, run.activity?.at, run.timeline?.at(-1)?.at]
+      .map(value => Date.parse(value)).filter(Number.isFinite);
+    if (!times.length) return null;
+    const minutes = Math.floor((now - Math.max(...times)) / 60000);
+    if (minutes < 10) return null;
+    return {level:minutes < 30 ? 'yellow' : 'orange', text:minutes + ' 分钟未见新动态'};
+  }
   function limits(run) {
     const parts = [];
     if (run.timeoutSeconds === 0) parts.push('总时长不限');
@@ -165,6 +176,11 @@
       const policy = limits(displayed);
       const line = hint + ' ' + elapsed(ms) + (policy ? ' · ' + policy : '');
       text(byId('run-elapsed'), line);
+      const notice = quietNotice(displayed);
+      const hintBox = byId('quiet-notice');
+      hintBox.hidden = !notice;
+      text(hintBox, notice?.text ?? '');
+      hintBox.dataset.level = notice?.level ?? '';
       bar.classList.toggle('near-timeout', Boolean(!waiting && limit && ms >= limit * 900));
       if (!document.hidden) timer = setTimeout(updateTimer, 1000);
     }
@@ -186,5 +202,5 @@
     }
     return { render, link };
   }
-  window.trioActivity = { install, descriptions };
+  window.trioActivity = { install, descriptions, quietNotice };
 })();

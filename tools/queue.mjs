@@ -21,7 +21,7 @@ function workspace(root, subdir) {
   return path;
 }
 function validate(task, root) {
-  const { from, target, title, model = '', mode, prompt, subdir = '.', timeout = 600, idleTimeout = 0, confirmed } = task;
+  const { from, target, title, model = '', mode, prompt, subdir = '.', timeout = 0, idleTimeout = 0, confirmed } = task;
   if (!modes.has(from) || from === target || !modes.get(target)?.includes(mode)) throw Error('route');
   if (
     typeof title !== 'string' ||

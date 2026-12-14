@@ -22,7 +22,7 @@ import { redact, resultMetrics, MAX_REPLY, clipReply } from './redact.mjs';
 
 const UUID_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i;
 const AGENTS = new Set(['codex', 'gemini', 'zcode']);
-const KINDS = new Set(['dispatch','process','activity','result']);
+const KINDS = new Set(['dispatch','process','activity','heartbeat','result']);
 const PHASES = new Set(['session','processing','command','files','search','tool','reply']);
 
 const GRACE_MS = 2500;

@@ -99,7 +99,7 @@ test('new task dispatch records all target modes through the actual CLI',async t
   const {queue,store}=fixture(t);
   queue.submit({...job('plan'),target:'zcode'});
   queue.submit({...job('codex'),from:'zcode',target:'codex',mode:'full-access'});
-  queue.submit({...job('gemini'),target:'gemini'});
+  queue.submit({...job('gemini'),target:'gemini',timeout:600,idleTimeout:120});
   let runs;
   for(let i=0;i<45;i++){
     await pause(250);
@@ -107,6 +107,10 @@ test('new task dispatch records all target modes through the actual CLI',async t
     if(runs.length===3&&runs.every(r=>r.status==='completed'))break;
   }
   assert.equal(runs.filter(r=>r.status==='completed').length,3);
+  assert.equal(runs.find(r=>r.to==='zcode').timeoutSeconds,0);
+  assert.equal(runs.find(r=>r.to==='codex').timeoutSeconds,0);
+  assert.equal(runs.find(r=>r.to==='gemini').timeoutSeconds,600);
+  assert.equal(runs.find(r=>r.to==='gemini').idleTimeoutSeconds,120);
   assert.equal(runs.find(r=>r.to==='zcode').permissionMode,'plan');
   assert.equal(runs.find(r=>r.to==='codex').permissionMode,'full-access');
   assert.equal(runs.find(r=>r.to==='gemini').permissionMode,'plan');

@@ -548,7 +548,9 @@
         : inFlight && cue.kind === 'dispatch' ? '派单中'
         : active(item) ? activityFor(item).label : stateLabel(item);
       text(button.firstChild, route);
-      text(button.lastChild, state);
+      const notice = !inFlight && window.trioActivity.quietNotice(item);
+      text(button.lastChild, notice?.text ?? state);
+      button.lastChild.dataset.level = notice?.level ?? '';
       button.title = item.title + ' · ' + identify(item).detail;
       button.setAttribute('aria-pressed', String(item.id === focus.id));
       button.disabled = !active(item);
