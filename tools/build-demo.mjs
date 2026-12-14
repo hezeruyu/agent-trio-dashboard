@@ -7,7 +7,7 @@ const read = (name) => readFileSync(new URL(name, root), 'utf8');
 function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select,active,getStageId}) {
   const now = Date.now();
   const titles = [
-    ['zcode', 'gemini', '复核交接现场的移动端布局'],
+    ['zcode', 'gemini', '复核桌面交接动效'],
     ['codex', 'zcode', '准备 Windows 先行版'],
     ['gemini', 'codex', '检查任务日志'],
     ['codex', 'gemini', '核对历史记录的排序'],
@@ -43,7 +43,7 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
       finishedAt: new Date(now - i * 60000).toISOString(),
       updatedAt: new Date(now - i * 60000).toISOString(),
       response: [
-        '已验证交接现场的手机布局。',
+        '已验证桌面交接动效。',
         '已整理测试结果。',
         '日志里没有任务正文。',
         '最近完成的任务排在列表顶部。',
@@ -52,6 +52,12 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
       ][i],
     });
   for (let i = 3; i < runs.length; i++) finish(runs[i], i);
+  // Simulate a confirmed receiver alongside requests that are still pending.
+  for (const i of [1, 4]) {
+    runs[i].modelId = runs[i].requestedModel;
+    runs[i].modelSource = 'reported';
+  }
+  runs[1].activity = { kind: 'tool', name: 'Read', at: new Date(now).toISOString() };
   function display() {
     applySnapshot({ runs: structuredClone(runs), queueState: { ...queueState } });
     setConnection('demo');
@@ -200,6 +206,7 @@ const policy =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 let html = read('index.html')
   .replace('<head>', () => '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">')
+  .replace('<link rel="stylesheet" href="src/glass.css">', () => '<style>' + read('src/glass.css') + '</style>')
   .replace('<title>', '<title>离线模拟 · ')
   .replace(
     '<link rel="stylesheet" href="src/stage.css">',

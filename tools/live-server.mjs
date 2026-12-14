@@ -37,7 +37,7 @@ const MIME = new Map([
 // development file or install backup must not become a static resource.
 const uiFiles = new Set([
   'index.html', 'assets/crosspet/LICENSE.md', 'assets/stage/workroom.png',
-  'src/stage.css', 'src/stage.js', 'src/composer.js', 'src/activity.js', 'src/archive-data.js',
+  'src/stage.css', 'src/glass.css', 'src/stage.js', 'src/composer.js', 'src/activity.js', 'src/archive-data.js',
   'src/archive-panel.js', 'src/demo-history.js', 'src/job-tools.js',
   'src/identity.js', 'src/pet-interactions.js', 'src/pet-profiles.js', 'src/thread-data.js', 'src/workflow.js',
 ]);

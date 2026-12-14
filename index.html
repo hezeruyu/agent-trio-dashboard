@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light">
   <title>Agent Trio · 交接现场</title>
   <link rel="stylesheet" href="src/stage.css">
+  <link rel="stylesheet" href="src/glass.css">
   <script defer src="src/demo-history.js"></script>
   <script defer src="src/pet-profiles.js"></script>
   <script defer src="src/pet-interactions.js"></script>
@@ -20,11 +21,25 @@
   <script defer src="src/stage.js"></script>
 </head>
 <body>
+  <svg class="aurora" viewBox="0 0 1600 1000" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x2="1" y2=".64"><stop stop-color="#cceaff"/><stop offset=".34" stop-color="#93bdff"/><stop offset=".63" stop-color="#ddc1fa"/><stop offset="1" stop-color="#e6daff"/></linearGradient>
+      <linearGradient id="silk" x1=".3" x2=".65" y2="1"><stop stop-color="#fff" stop-opacity=".88"/><stop offset=".25" stop-color="#afccff" stop-opacity=".35"/><stop offset=".56" stop-color="#f4c8ff" stop-opacity=".72"/><stop offset="1" stop-color="#ffdffd"/></linearGradient>
+      <linearGradient id="ice" x1=".2" y1=".1" x2=".85" y2=".8"><stop stop-color="#efffff"/><stop offset=".37" stop-color="#a8dbff"/><stop offset=".8" stop-color="#c0c8ff"/><stop offset="1" stop-color="#aeebff"/></linearGradient>
+    </defs>
+    <path fill="url(#sky)" d="M0 0H1600V1000H0Z"/>
+    <path fill="url(#ice)" stroke="#ffffffaa" stroke-width="3" d="M-40 356Q410 72 585 -60H-40Z"/>
+    <path fill="url(#silk)" stroke="#ffffffa8" stroke-width="2" d="M-60 552C500 138 860 205 1050 -100H1700V1100H-60Z"/>
+    <path fill="url(#ice)" opacity=".68" d="M-60 768C408 265 1020 448 1281 -80H1700V1100H-60Z"/>
+    <path fill="url(#silk)" d="M280 1050C700 656 1340 832 1650 264V1100Z"/>
+    <path fill="url(#ice)" opacity=".6" d="M750 1100Q1400 855 1660 564V1100Z"/>
+  </svg>
   <div class="workspace">
     <header class="app-bar">
       <span class="brand"><i class="envelope" aria-hidden="true"></i>Agent Trio</span>
-      <button hidden type="button" id="compose" class="primary">＋ 新建派单</button>
       <span class="connection" id="connection" data-mode="connecting">正在连接</span>
+      <button class="glass-button" type="button" id="history-toggle" aria-controls="archive-pane" aria-expanded="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v5l3 2"/></svg>历史记录</button>
+      <button hidden type="button" id="compose" class="primary">＋ 新建派单</button>
     </header>
 
     <p class="connection-warning" id="connection-warning" role="status" hidden></p>
@@ -34,15 +49,7 @@
     </div>
     <main class="dashboard">
       <section class="live" aria-labelledby="live-heading">
-        <header class="section-heading">
-          <h1 id="live-heading">交接现场</h1>
-          <label class="active-picker" id="active-picker" hidden>
-            <span id="active-summary" aria-hidden="true"></span>
-            <select id="active-run" aria-label="切换进行中的任务"></select>
-          </label>
-          <div class="active-switcher" id="active-switcher" role="toolbar" aria-label="切换活跃派单" hidden></div>
-        </header>
-
+        <h1 id="live-heading" class="visually-hidden">交接现场</h1>
         <div class="stage">
           <header class="task-bar" id="task-bar" hidden>
             <div class="task-info">
@@ -53,6 +60,7 @@
           </header>
 
           <div class="workroom" id="workroom">
+            <div class="link-signal" aria-hidden="true"><i class="envelope"></i></div>
             <div class="quiet" id="quiet">
               <h2 id="quiet-title">等待连接本地服务</h2>
               <p id="quiet-message"></p>
@@ -62,14 +70,21 @@
           </div>
 
           <div class="task-footer" id="task-footer" hidden>
-            <p id="task-detail"></p>
-            <p id="task-model"></p>
+            <div class="model-info"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5M12 12v10"/></svg><div><p id="task-model"></p><p id="task-detail"></p></div></div>
+            <div id="run-clock" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2"/></svg><span id="run-elapsed"></span><button type="button" id="trace-live">时间线</button></div>
             <button type="button" id="stop-task" hidden>取消任务</button>
           </div>
-          <div id="run-clock" hidden><span id="run-elapsed"></span><button type="button" id="trace-live">时间线</button></div>
           <p id="stop-notice" role="status" hidden></p>
           <p id="announcement" class="visually-hidden" role="status"></p>
         </div>
+        <div class="switch-dock">
+          <label class="active-picker" id="active-picker" hidden>
+            <span id="active-summary" aria-hidden="true"></span>
+            <select id="active-run" aria-label="切换进行中的任务"></select>
+          </label>
+          <div class="active-switcher" id="active-switcher" role="toolbar" aria-label="切换活跃派单" hidden></div>
+        </div>
+
         <section id="relay" hidden aria-labelledby="relay-heading">
           <div class="relay-heading"><h2 id="relay-heading"></h2><button type="button" id="relay-action"></button></div>
           <ol class="relay-steps" id="relay-steps"></ol>
@@ -91,12 +106,12 @@
         </section>
       </section>
 
-      <aside class="archive" aria-labelledby="archive-heading">
-        <header class="section-heading"><h2 id="archive-heading">历史记录</h2><button type="button" id="archive-open" hidden>跨页查询与导出</button></header>
+      <aside id="archive-pane" class="archive" aria-labelledby="archive-heading">
+        <header class="section-heading"><h2 id="archive-heading">历史记录</h2><button type="button" id="archive-open" title="跨页查询与导出" aria-label="跨页查询与导出" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9H3v12h18V9h-2M12 15V2m-5 5 5-5 5 5"/></svg>查询与导出</button></header>
         <div class="archive-paper">
           <p id="archive-warning" role="status" hidden>部分日志过大或暂时无法读取，请检查文件与目录权限。</p>
           <div class="filters" id="filters" hidden>
-            <input type="search" id="search" aria-label="搜索已载入的历史记录" placeholder="搜索标题、回复、模型或 ID" autocomplete="off">
+            <input type="search" id="search" aria-label="搜索已载入的历史记录" placeholder="搜索任务、回复或模型…" autocomplete="off">
             <select id="target-filter" aria-label="按接收方筛选"><option value="">全部接收方</option>
               <option value="codex">Codex</option><option value="zcode">ZCode</option><option value="gemini">Antigravity</option>
             </select>

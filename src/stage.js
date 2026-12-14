@@ -76,6 +76,29 @@
   let pickerKey = '';
   let historyKey = null;
   const actors = new Map();
+  // Move the rim light locally. Pet movement and task updates are independent.
+  for (const surface of document.querySelectorAll('.stage, .app-bar, .archive')) {
+    let frame = 0;
+    surface.addEventListener('pointermove', event => {
+      if (motionPreference.matches || event.pointerType !== 'mouse' || frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const bounds = surface.getBoundingClientRect();
+        surface.style.setProperty('--glint-x', (event.clientX - bounds.left) + 'px');
+        surface.style.setProperty('--glint-y', (event.clientY - bounds.top) + 'px');
+      });
+    });
+  }
+
+  const historyToggle = byId('history-toggle');
+  const archivePane = byId('archive-pane');
+  historyToggle.onclick = () => {
+    const collapsing = !archivePane.hidden;
+    archivePane.hidden = collapsing;
+    historyToggle.setAttribute('aria-expanded', String(!collapsing));
+    if (!collapsing && matchMedia('(max-width: 830px)').matches)
+      archivePane.scrollIntoView({block: 'start', behavior: motionPreference.matches ? 'instant' : 'smooth'});
+  };
   let participants = ['codex', 'zcode'];
 
   function setConnection(mode) {
@@ -156,8 +179,7 @@
     return stateLabel(run);
   }
 
-  function pickerModelBadge(run) {
-    const info = identify(run);
+  function pickerModelBadge(run, info = identify(run)) {
     const prefix = info.source === '实际模型' ? '实报 · '
       : info.source === '请求模型' ? '请求 · '
       : info.source === '记录模型' ? '记录 · ' : '';
@@ -277,6 +299,7 @@
       if (![...elements.archive.querySelectorAll('details')].some(d=>d.dataset.id===id)) resetFilters();
       const details = [...elements.archive.querySelectorAll('details')].find(d => d.dataset.id === id);
       if (!details) return;
+      if (archivePane.hidden) historyToggle.click();
       details.open = true;
       details.querySelector('summary').focus();
       details.scrollIntoView({ block: 'nearest' });
@@ -633,40 +656,85 @@
     const item = node('li');
     const details = node('details', 'history-entry');
     const summary = node('summary');
+    const model = identify(run);
+    const kind = run.error || run.status === 'failed' || run.status === 'interrupted' ? 'error'
+      : run.metadataOnly ? 'record' : 'reply';
     details.dataset.id = run.id;
-    const meta = node('span', 'entry-top');
-    const chip = node('span', 'chip', statusLabels[run.status]);
-    chip.dataset.state = run.status;
-    meta.append(node('span', 'entry-route', routeLabel(run.from, run.to)), chip);
-    if (run.flow) meta.append(node('span','chip',run.flow.step+'/3 · '+workflow.presets[run.flow.kind].steps[run.flow.step-1]));
-    if (run.metadataOnly) meta.append(node('span','chip','仅记录'));
-    if (run.command === 'resume') meta.append(node('span', 'chip', '续接'));
-    if (run.modelId || run.requestedModel) {
-      const model = identify(run);
-      const badge = node('span','entry-model', (model.source === '请求模型' ? '请求 · ' : '') + model.name);
-      badge.title = model.detail;
-      meta.append(badge);
-    }
-    summary.append(meta, node('span', 'entry-title', run.title));
-    const reply = run.response || run.error;
-    if (reply) summary.append(node('span', 'entry-preview', reply.slice(0, 170)));
-    const content = node('div', 'entry-content');
+    details.dataset.state = run.status;
+    details.dataset.kind = kind;
+
     const timestamp = run.finishedAt ?? run.updatedAt;
     const date = new Date(timestamp);
     const when = Number.isNaN(date.getTime()) ? '' : timeFormat.format(date);
+
+    const head = node('span', 'entry-head');
+    const avatar = node('span', 'entry-avatar');
+    avatar.dataset.art = model.art;
+    if (model.art !== 'unknown') {
+      const img = document.createElement('img');
+      img.src = artPath(model.art, 'idle');
+      img.alt = '';
+      img.decoding = 'async';
+      img.draggable = false;
+      avatar.append(img);
+    } else {
+      avatar.append(node('i', 'entry-avatar-dot'));
+      avatar.setAttribute('aria-hidden', 'true');
+    }
+    avatar.title = model.detail;
+
+    const main = node('span', 'entry-main');
+    const topRow = node('span', 'entry-top');
+    const routeText = (run.command === 'resume' ? '续接 · ' : '') + routeLabel(run.from, run.to);
+    topRow.append(node('span', 'entry-route', routeText));
+    if (run.flow) {
+      topRow.append(node('span', 'entry-step', run.flow.step + '/3 · ' + workflow.presets[run.flow.kind].steps[run.flow.step - 1]));
+    }
     if (when) {
-      const time = node('time', '', when);
-      time.dateTime = timestamp;
+      const sumTime = node('time', 'entry-time', when);
+      sumTime.dateTime = timestamp;
+      topRow.append(sumTime);
+    }
+    const chip = node('span', 'chip', statusLabels[run.status]);
+    chip.dataset.state = run.status;
+    const titleRow = node('span', 'entry-heading');
+    titleRow.append(node('span', 'entry-title', run.title), chip);
+
+    const subRow = node('span', 'entry-sub');
+    const badge = node('span', 'entry-model', pickerModelBadge(run, model).label);
+    badge.dataset.source = model.source;
+    badge.title = model.detail;
+    subRow.append(badge);
+    if (run.metadataOnly) subRow.append(node('span', 'entry-note', '仅记录'));
+
+    main.append(titleRow, topRow, subRow);
+    head.append(avatar, main);
+    summary.append(head);
+
+    const reply = run.response || run.error;
+    if (reply) {
+      const preview = node('span', 'entry-preview', reply.slice(0, 170));
+      preview.dataset.kind = run.response ? 'reply' : 'error';
+      summary.append(preview);
+    }
+
+    const content = node('div', 'entry-content');
+    if (when || model.detail) {
       const dateLine = node('p', 'entry-date');
-      dateLine.append(time);
-      if (run.response) dateLine.append(' · ' + routeLabel(run.to, run.from));
-      if (run.modelId || run.requestedModel) dateLine.append(' · ' + identify(run).detail);
+      if (when) {
+        const time = node('time', '', when);
+        time.dateTime = timestamp;
+        dateLine.append(time);
+      }
+      if (run.response) dateLine.append((when ? ' · ' : '') + routeLabel(run.to, run.from));
+      if (model.detail) dateLine.append((dateLine.childNodes.length ? ' · ' : '') + model.detail);
       content.append(dateLine);
     }
     if (run.parentId) {
       const parent = (snapshot?.runs ?? offlineHistory).find(item => item.id === run.parentId);
       if (parent) {
         const link = node('button', 'parent-link', '上级任务 · ' + parent.title);
+        link.type = 'button';
         link.addEventListener('click', () => reveal(run.parentId));
         content.append(link);
       } else content.append(node('p', 'entry-date', '上级任务未在当前列表中'));
@@ -680,29 +748,42 @@
       if (Number.isSafeInteger(n)) facts.push(label + ' ' + n.toLocaleString('zh-CN') + ' tokens');
     }
     if (facts.length) content.append(node('p', 'entry-date', facts.join(' · ')));
-    content.append(node('p', 'entry-reply', reply || (run.metadataOnly && run.status === 'completed' ? '仅记录调用信息，未保存回复正文。' : statusLabels[run.status])));
-    if(run.truncated) content.append(node('p','failure-hint','回复过长，历史只保留了开头部分。完整内容请在原客户端查看。'));
-    const hint=window.trioJobTools.failureHint(run);
-    if (hint) content.append(node('p','failure-hint',hint));
-    const sourceId=run.retryOf || run.handoffOf;
-    if (sourceId) {
-      const source=(snapshot?.runs ?? offlineHistory).find(r=>r.id===sourceId);
-      const caption=run.retryOf?'重试自':'交接自';
-      if (source) {
-        const button=node('button','parent-link',caption+' · '+source.title);
-        button.onclick=()=>reveal(sourceId);
-        content.append(button);
-      } else content.append(node('p','entry-date',caption+' · '+sourceId.slice(0,8)));
-    }
-    if (simulateSubmit || snapshot?.dispatchRoot) {
-      const retry=run.status!=='completed';
-      const next=run.flow && snapshot.runs.find(r=>r.flow && (r.handoffOf===run.id || r.retryOf===run.id));
-      const button=node('button','entry-action',next?'查看后续':actionLabel(run));
-      button.onclick=()=>next?reveal(next.id):fromHistory(run,retry);
-      content.append(button);
 
+    const bodyKind = run.response ? 'reply' : run.error || run.status === 'failed' || run.status === 'interrupted' ? 'error' : run.metadataOnly ? 'record' : 'note';
+    const kindCaption = bodyKind === 'reply' ? '回报正文' : bodyKind === 'error' ? '异常说明' : bodyKind === 'record' ? '仅记录调用' : '状态记录';
+    const replyWrap = node('div', 'entry-outcome');
+    replyWrap.dataset.kind = bodyKind;
+    replyWrap.append(
+      node('span', 'entry-outcome-tag', kindCaption),
+      node('p', 'entry-reply', reply || (run.metadataOnly && run.status === 'completed' ? '仅记录调用信息，未保存回复正文。' : statusLabels[run.status]))
+    );
+    content.append(replyWrap);
+
+    if (run.truncated) content.append(node('p', 'failure-hint', '回复过长，历史只保留了开头部分。完整内容请在原客户端查看。'));
+    const hint = window.trioJobTools.failureHint(run);
+    if (hint) content.append(node('p', 'failure-hint', hint));
+    const sourceId = run.retryOf || run.handoffOf;
+    if (sourceId) {
+      const source = (snapshot?.runs ?? offlineHistory).find(r => r.id === sourceId);
+      const caption = run.retryOf ? '重试自' : '交接自';
+      if (source) {
+        const button = node('button', 'parent-link', caption + ' · ' + source.title);
+        button.type = 'button';
+        button.onclick = () => reveal(sourceId);
+        content.append(button);
+      } else content.append(node('p', 'entry-date', caption + ' · ' + sourceId.slice(0, 8)));
     }
-    content.append(trace.link(run));
+    const actions = node('div', 'entry-actions');
+    if (simulateSubmit || snapshot?.dispatchRoot) {
+      const retry = run.status !== 'completed';
+      const next = run.flow && snapshot.runs.find(r => r.flow && (r.handoffOf === run.id || r.retryOf === run.id));
+      const button = node('button', 'entry-action', next ? '查看后续' : actionLabel(run));
+      button.type = 'button';
+      button.onclick = () => next ? reveal(next.id) : fromHistory(run, retry);
+      actions.append(button);
+    }
+    actions.append(trace.link(run));
+    content.append(actions);
     details.append(summary, content);
     item.append(details);
     return item;

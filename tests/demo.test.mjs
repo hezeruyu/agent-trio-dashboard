@@ -27,6 +27,9 @@ test('演示构建与当前脚本清单一致，合成数据独立于日志目�
   assert.match(script,/window\.trioOfflineDemo=/);
   new Script(script);
   const original=readFileSync(join(base,'index.html'),'utf8');
+  for(const [,href] of original.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)){
+    assert.ok(html.includes(readFileSync(join(base,href),'utf8')),href);
+  }
   for(const [,src] of original.matchAll(/<script defer src="([^"]+)"/g)){
     const code=readFileSync(join(base,src),'utf8');
     assert.ok(script.includes(code),src);
