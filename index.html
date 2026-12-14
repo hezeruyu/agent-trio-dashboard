@@ -294,12 +294,6 @@
     <section class="actor">
       <div class="actor-aura" aria-hidden="true"></div>
       <div class="actor-shadow" aria-hidden="true"></div>
-      <div class="rostrum" hidden>
-        <button type="button" class="hurry" hidden title="只播放本地动作，不发送消息" aria-label="催一下，仅播放本地动画">
-          <svg viewBox="0 0 24 24" aria-hidden="true" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16v-5a7 7 0 0 1 14 0v5l2 2H3zM10 21q2 2 4 0M12 4V2"/></svg>催一下
-        </button>
-        <span class="rostrum-label" aria-hidden="true"></span>
-      </div>
       <i class="aside-gag" aria-hidden="true"></i>
       <div class="actor-motion">
         <button class="actor-body" type="button">
@@ -311,7 +305,13 @@
       <div class="actor-prop" aria-hidden="true"><i></i><i></i><i></i></div>
       <p class="live-speech" hidden><b></b><span></span></p>
       <p class="pet-speech" role="status" hidden></p>
-      <div class="nameplate"><strong></strong><span><b></b><em></em></span><button class="pet-options" type="button" aria-expanded="false">⋯</button></div>
+      <div class="nameplate">
+        <strong></strong><span><b></b><em></em></span>
+        <button type="button" class="hurry" hidden title="催一下 · 仅播放本地动画" aria-label="催一下，仅播放本地动画">
+          <svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 10a6.5 6.5 0 0 1 13 0c0 4 1 5 2 6.4.6.9 0 1.6-1 1.6h-15c-1 0-1.6-.7-1-1.6 1-1.4 2-2.4 2-6.4ZM10 21q2 2 4 0M12 3.5V2"/></svg>
+        </button>
+        <button class="pet-options" type="button" aria-expanded="false">⋯</button>
+      </div>
     </section>
   </template>
 </body>

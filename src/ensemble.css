@@ -65,9 +65,9 @@ html body .workspace .refracting {
   backdrop-filter:none; -webkit-backdrop-filter:none;
 }
 .refracting:is(.task-footer,.pet-rail) { position:relative }
-.refracting > :not(.lg-tick,.lg-cover,.lg-host,.pet-options) { position:relative; z-index:3 }
+.refracting > :not(.lg-tick,.lg-cover,.lg-host,.pet-options,.hurry) { position:relative; z-index:3 }
 .app-bar.refracting::after { display:none }
-.refracting .pet-options { z-index:4 }
+.refracting :is(.pet-options,.hurry) { z-index:4 }
 .refracting > .lg-host, .refracting > .lg-cover { pointer-events:none; --lg-shadow-o:.10; --lg-underlay:.46 }
 .refracting > .lens-layer { position:absolute; inset:-1px; pointer-events:none }
 .nameplate.refracting > .lg-host { --lg-shadow-o:.11 }

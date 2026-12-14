@@ -66,7 +66,7 @@
       playing = true;
       for (const {shell,art} of actors.values()) {
         if (art === 'unknown') continue;
-        if (shell.dataset.podium === 'wait') shell.dataset.quip = 'boss';
+        if (shell.dataset.spotlight === 'wait') shell.dataset.quip = 'boss';
         else if (shell.hasAttribute('data-working')) shell.dataset.quip = 'rush';
       }
       // The waiting pair already has a paper icon. Leave the parallel and
@@ -94,17 +94,11 @@
       }
       actors.forEach(({agent,shell,art}) => {
         const top = role?.top === agent;
-        const stand = shell.querySelector('.rostrum');
-        stand.hidden = !top;
-        if (!top) { delete shell.dataset.podium; return; }
-        shell.dataset.podium = role.mode;
-        const button = stand.querySelector('button');
-        button.hidden = !waiting || art === 'unknown';
+        if (top) shell.dataset.spotlight = role.mode;
+        else delete shell.dataset.spotlight;
+        const button = shell.querySelector('.hurry');
+        button.hidden = !top || !waiting || art === 'unknown';
         button.onclick = button.hidden ? null : nudge;
-        const label = stand.querySelector('span');
-        label.hidden = !button.hidden;
-        const caption = {assign:'派活', wait:'等回报', receive:'验收', star:'交卷啦！'}[role.mode];
-        if (label.textContent !== caption) label.textContent = caption;
       });
       return role;
     }
