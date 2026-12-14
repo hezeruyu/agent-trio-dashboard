@@ -38,7 +38,7 @@
   }
 
   // Percentage translations use the room as a common coordinate system.
-  function arc(room, start, end, returning, stride = {send:0, receive:0}) {
+  function geometry(room, start, end, returning, stride = {send:0, receive:0}) {
     const dir = Math.sign(end.left - start.left) || 1;
     const hand = (box, side, step) => ({
       x: (box.left - room.left + box.width * (.5 + side * (.24 + step))) / room.width,
@@ -47,6 +47,11 @@
     const a = hand(start, dir, stride.send);
     const b = hand(end, -dir, stride.receive);
     const lift = Math.max(0, Math.min(returning ? .19 : .155, Math.min(a.y, b.y) - .12));
+    return {a,b,lift,dir};
+  }
+
+  function arc(room, start, end, returning, stride) {
+    const {a,b,lift,dir} = geometry(room,start,end,returning,stride);
     return Array.from({ length: 33 }, (_, i) => {
       const time = i / 32;
       const t = time * time * (3 - 2 * time);
@@ -84,5 +89,5 @@
     return { cancel() { for (const animation of animations) animation.cancel(); } };
   }
 
-  window.trioHandoff = { decide, approach, arc, launch };
+  window.trioHandoff = { decide, approach, arc, launch, geometry };
 })();

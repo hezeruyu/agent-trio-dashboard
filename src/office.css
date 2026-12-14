@@ -1,0 +1,112 @@
+/* Keep nameplates and the speech lane level. Only the figures change floors. */
+.workroom {
+  --floor:66px;
+  --rise:clamp(34px,14%,64px);
+}
+html[data-view="stage"] .workroom {--floor:59px}
+html[data-view="mini"] .workroom {--floor:24px;--rise:26px}
+.workroom .cast .actor[data-podium] .actor-motion {bottom:calc(var(--floor) + var(--rise))}
+.workroom .cast .actor[data-podium] .actor-shadow {bottom:calc(var(--floor) + var(--rise) - 6px);z-index:1;pointer-events:none}
+.workroom:has([data-podium]) .actor:not([data-podium]) .actor-motion {top:calc(54px + var(--rise))}
+html[data-view="mini"] .workroom:has([data-podium]) .actor:not([data-podium]) .actor-motion {top:calc(4px + var(--rise))}
+.rostrum {
+  --edge:#e7b35b;
+  position:absolute; bottom:calc(var(--floor) + 2px); height:var(--rise);
+  width:min(86%,218px); min-width:84px;
+  display:grid;place-items:center; border-radius:50% / 24%;
+  background:linear-gradient(90deg,#d9e2efc9,#fff 23%,#f7faff 65%,#dde4f0);
+  box-shadow:inset 0 0 0 1px #fff, inset 0 -3px 1px #b8c4db50,0 6px 8px -6px #28334b66;
+  animation:pop-up .36s cubic-bezier(.17,.87,.32,1) both;
+}
+.rostrum::before {
+  content:'';position:absolute;inset:-15% 0 auto;height:35%;border-radius:50%;
+  border:1px solid #fff;background:linear-gradient(#d4ddeb,#f5f8ff);
+  box-shadow:0 2px var(--edge),0 3px 4px #77623119;
+}
+.rostrum-label,.hurry {
+  position:relative;top:7%;color:#794713;font:650 12px/1 var(--body-font);
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;
+}
+.hurry {
+  background:#fff6da; border:1px solid #c292343b; border-radius:99px;
+  height:min(72%,29px); min-height:23px; padding:0 10px;cursor:pointer;
+  box-shadow:0 1px 3px #5b412419;transition:background .15s,scale .15s;
+}
+.hurry:hover {background:#ffe49c;scale:1.05}
+.hurry:active {scale:.93}
+.actor[data-podium="star"] .rostrum {--edge:#49b79a;background:linear-gradient(92deg,#bee8df,#f3fffc 32%,#cff4e9)}
+.actor[data-podium="star"] .rostrum-label {color:#08614d}
+.actor[data-podium="star"] .rostrum-label::before {content:"★";color:#009878}
+.actor[data-podium="wait"] .actor-prop {display:none}
+.workroom[data-handoff="dispatch"] .actor[data-art="gpt"][data-gesture="send"] .pose.on {
+  scale:calc(-1 * var(--toward)) 1;
+}
+.actor[data-podium="wait"] .actor-body {animation:watch-clock 4.8s ease-in-out infinite}
+.actor[data-podium="star"] .rostrum {animation:pop-up .32s ease-out both}
+@keyframes pop-up {from {opacity:0;scale:.88 .4;translate:0 8px}}
+@keyframes watch-clock {0%,65%,100%{transform:none} 32%{transform:translateY(-3px)} 76%,89%{transform:rotate(3deg)}}
+
+/* Sound words are decorative, separate from actual status and reply text. */
+.aside-gag {display:none;position:absolute;z-index:3;pointer-events:none}
+.actor[data-quip] .aside-gag {
+  display:block;top:27%;right:1%;rotate:9deg;
+  font:950 clamp(15px,2.1cqw,21px)/1 var(--body-font);
+  color:#273344;paint-order:stroke fill;-webkit-text-stroke:5px white;
+  filter:drop-shadow(0 2px 2px #1b2a4333);
+  animation:exclaim .98s ease both;
+}
+.actor[data-quip="boss"] .aside-gag {top:max(12%,calc(45% - 113px))}
+.actor[data-quip="boss"] .aside-gag::before {content:'好了没？'}
+.actor[data-quip="rush"] .aside-gag {color:#0879d7;right:9%;top:37%;font-size:26px;animation-delay:.46s}
+.actor[data-quip="rush"] .aside-gag::before {content:'!!'}
+.actor[data-quip="boss"] .hurry svg {animation:ding .56s ease 2;transform-origin:50% 0}
+.actor[data-quip="boss"] .actor-body {animation:lean-over .85s ease-in-out}
+.actor[data-quip="rush"] .actor-body {animation:frantic .24s .43s ease-in-out 5}
+.actor[data-quip]:has(.pet-speech:not([hidden])) .aside-gag {display:none}
+@keyframes ding {25%{rotate:25deg}75%{rotate:-25deg}}
+@keyframes lean-over {25%,61%{transform:rotate(6deg) translateY(-2px)}}
+@keyframes frantic {25%{transform:rotate(-2deg) translateY(-4px)} 78%{transform:rotate(2deg)}}
+@keyframes exclaim {
+  0%,100%{opacity:0;scale:.72}
+  15%{opacity:1;scale:1.14}
+  30%,84%{opacity:1;scale:1}
+}
+.paper-snap {position:absolute;pointer-events:none}
+.paper-snap svg {
+  position:absolute;top:-68%;right:100%;width:100%;height:100%;overflow:visible;
+  transform-origin:100% 68%;scale:var(--dir) 1;
+  fill:none;stroke:#392e39;stroke-width:3.8;stroke-linecap:round;
+  filter:drop-shadow(0 1px 1px #fff);
+}
+.paper-snap path {stroke-dasharray:1;animation:whirl .76s .2s ease-in-out both}
+.paper-snap path + path {stroke-width:2;stroke:#d58e21}
+.paper-snap b {
+  display:grid;place-items:center;position:absolute;left:0;top:0;translate:-50% -116%;
+  rotate:-10deg;width:61px;height:43px;
+  color:#352537;font:1000 italic 21px/1 var(--body-font);
+  paint-order:stroke fill;-webkit-text-stroke:3px white;
+  filter:drop-shadow(0 2px 1px #79481f44);
+  animation:exclaim .46s .56s ease both;
+}
+.paper-snap b::before {
+  content:'';position:absolute;inset:0;z-index:-1;background:#ffcf56;
+  clip-path:polygon(0 24%,24% 31%,21% 0,44% 20%,58% 0,63% 22%,94% 7%,81% 39%,100% 58%,77% 66%,87% 96%,57% 79%,43% 100%,35% 78%,1% 89%,16% 58%);
+}
+@keyframes whirl {0%{stroke-dashoffset:1}49%,82%{stroke-dashoffset:0}100%{stroke-dashoffset:-1}}
+.workroom[data-handoff="return"][data-landed] .actor[data-podium="star"] .actor-motion {
+  animation:step-back .53s ease-in-out both, ascend .42s var(--snap) both;
+}
+.workroom[data-handoff="return"][data-landed] .actor[data-gesture="catch"] .actor-motion {
+  animation:step-back .53s ease-in-out both, descend .42s var(--snap) both;
+}
+@keyframes ascend {from {translate:0 16%}}
+@keyframes descend {from {translate:0 -16%}}
+html[data-view="mini"] .hurry {padding:0 6px;font-size:11px;min-height:19px}
+html[data-view="mini"] .hurry svg {width:12px}
+html[data-view="mini"] .actor[data-quip] .aside-gag {font-size:13px;top:6%;right:-5%;-webkit-text-stroke:3px white}
+html[data-view="mini"] .cast:has(.actor:nth-child(3)) .aside-gag {display:none}
+html[data-view="mini"] .paper-snap b {width:39px;height:30px;font-size:15px}
+@media (prefers-reduced-motion:reduce) {
+  .paper-snap,.aside-gag {display:none!important}
+  .hurry:hover,.hurry:active {scale:1}
+}

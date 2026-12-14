@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="src/nordify-glass.css">
   <link rel="stylesheet" href="src/ensemble.css">
   <link rel="stylesheet" href="src/speech.css">
+  <link rel="stylesheet" href="src/office.css">
   <script defer src="src/demo-history.js"></script>
   <script defer src="src/pet-profiles.js"></script>
   <script defer src="src/pet-interactions.js"></script>
@@ -25,6 +26,7 @@
   <script defer src="src/composer.js"></script>
   <script defer src="src/identity.js"></script>
   <script defer src="src/handoff.js"></script>
+  <script defer src="src/office.js"></script>
   <script defer src="src/window-focus.js"></script>
   <script defer src="src/companion.js"></script>
   <script defer src="src/ensemble.js"></script>
@@ -292,6 +294,13 @@
     <section class="actor">
       <div class="actor-aura" aria-hidden="true"></div>
       <div class="actor-shadow" aria-hidden="true"></div>
+      <div class="rostrum" hidden>
+        <button type="button" class="hurry" hidden title="只播放本地动作，不发送消息" aria-label="催一下，仅播放本地动画">
+          <svg viewBox="0 0 24 24" aria-hidden="true" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16v-5a7 7 0 0 1 14 0v5l2 2H3zM10 21q2 2 4 0M12 4V2"/></svg>催一下
+        </button>
+        <span class="rostrum-label" aria-hidden="true"></span>
+      </div>
+      <i class="aside-gag" aria-hidden="true"></i>
       <div class="actor-motion">
         <button class="actor-body" type="button">
           <img class="pose" alt="" draggable="false">

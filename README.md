@@ -194,6 +194,10 @@ node tools/dispatch.mjs --title "检查项目说明" --prompt-file task.txt --pe
 
 ## 角色与动作
 
+派单时，发起方站上高台，漫画弧线把任务单甩到空中。交接完成后，点台上的「催一下」可触发表情和音效字。新派单等候几秒也会自动演一次。催稿仅是本地动画，不发送消息、不改变任务优先级，也不写入历史。成功回报后交付方短暂登台。取消、失败或中断时直接显示真实状态。开启「减少动态效果」会停用催稿和甩单特效。
+
+运行 `node tools/build-demo.mjs work/office.html --office` 可生成聚焦双人派单的离线示例（先确保输出目录存在）。打开后自动模拟一次 Codex → ZCode，点「派一单」可再试。默认构建仍保留三方示例。
+
 舞台以原 CrossPet 立绘分层切换，搭配眨眼、角色身体的关键帧、状态道具和双向飞信。动作设计参照 CrossPet 1.4.2 的 [姿态切换](https://raw.githubusercontent.com/lokicorvus/crosspet/v1.4.2/app/web/index.html)与[状态特效](https://raw.githubusercontent.com/lokicorvus/crosspet/v1.4.2/app/web/effects.js)。
 
 角色立绘和互动台词来自 [CrossPet 1.4.2](https://github.com/lokicorvus/crosspet/releases/tag/v1.4.2) 和本机 CrossPet 1.4.3。后者提供 Gemini 的待机、工作、互动姿势和台词，GPT 的检索、执行和写作姿势，以及 Kimi 和 MiniMax 素材。沿用原始 WebP，按看板状态编排，台词选取自各自角色配置。角色素材和衍生部分采用 CC BY-NC-SA 4.0，各角色的原作者、设定来源及完整授权见 [CrossPet 角色授权与署名](assets/crosspet/LICENSE.md)。折射效果使用 [Nordify CSS Liquid Glass](https://github.com/nordify/css-liquid-glass)，MIT 声明保留在源文件中。

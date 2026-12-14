@@ -58,6 +58,7 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
     runs[i].modelSource = 'reported';
   }
   runs[1].activity = { kind: 'tool', name: 'Read', at: new Date(now).toISOString() };
+  if (window.trioOfficeSample) runs.length = 0;
   function display() {
     applySnapshot({ runs: structuredClone(runs), queueState: { ...queueState } });
     setConnection('demo');
@@ -106,6 +107,7 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
       current.timeline = [{ phase: 'session', at: current.startedAt }];
       current.activity = { kind: 'event', ...current.timeline[0] };
       scheduleActivity(current, 'search', 2600);
+      if (window.trioOfficeSample) scheduleActivity(current, 'files', 3900);
       scheduleActivity(current, 'processing', 5400);
       scheduleActivity(current, 'reply', 9300);
       clock = setTimeout(() => settle(current.id, false), 12000);
@@ -265,6 +267,15 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
   };
   const simulateStop = (id) => settle(id, true);
   reset.onclick = () => location.reload();
+  if (window.trioOfficeSample) {
+    // Synthetic dispatch only, never a replay of local tasks.
+    send.textContent = '派一单';
+    send.className = 'glass-button';
+    parallel.before(send);
+    setTimeout(() => {
+      if (!runs.length && !document.hidden) send.click();
+    }, 1250);
+  }
   return { simulateQueue, simulateSubmit, simulateStop, display };
 }
 
@@ -273,7 +284,7 @@ const policy =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 let html = read('index.html')
   .replace('<head>', () => '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">')
-  .replace(/<link rel="stylesheet" href="(src\/(?:glass|lens|companion|nordify-glass|ensemble|speech)\.css)">/g, (_, file) => '<style>' + read(file) + '</style>')
+  .replace(/<link rel="stylesheet" href="(src\/(?:glass|lens|companion|nordify-glass|ensemble|speech|office)\.css)">/g, (_, file) => '<style>' + read(file) + '</style>')
   .replace('<title>', '<title>离线模拟 · ')
   .replace(
     '<link rel="stylesheet" href="src/stage.css">',
@@ -306,7 +317,7 @@ for (const art of ['gpt', 'deepseek', 'gemini', 'kimi', 'minimax']) {
     'delegating',
     'reading',
     'pat', 'surprised', 'writing', 'running', 'conduct', 'filming',
-    'oops', 'hum', 'yawn', 'sleeping', 'stretch', 'swim', 'slack', 'eat', 'float',
+    'oops', 'hum', 'yawn', 'sleeping', 'stretch', 'swim', 'slack', 'eat', 'float', 'proud',
     'annoyed', 'puffed', 'redhot', 'sulk', 'coaxed', 'forgiven', 'pout',
     'edge_left', 'edge_left_peek', 'edge_right', 'edge_right_peek',
     'greet_dawn', 'greet_morning', 'greet_noon', 'greet_afternoon', 'greet_evening', 'greet_night',
@@ -321,6 +332,7 @@ for (const art of ['gpt', 'deepseek', 'gemini', 'kimi', 'minimax']) {
 }
 if (/<script\b|<link\b|<a href="assets\//i.test(html)) throw Error('Unbundled script, stylesheet or license');
 scripts.unshift('window.trioOfflineDemo=' + example.toString() + ';');
+if (process.argv.includes('--office')) scripts.unshift('window.trioOfficeSample=true;');
 scripts.unshift('window.trioBundledArt=' + JSON.stringify(assets) + ';');
 html = html.replace(
   '</body>',

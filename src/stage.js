@@ -74,6 +74,7 @@
   let historyKey = null;
   const actors = new Map();
   const company = window.trioCompany.mount(actors, motionPreference);
+  const office = window.trioOffice.mount(actors, motionPreference, elements.flight);
   // One measurement per hovered control and surface, even during fast mouse moves.
   let highlightFrame, pointer;
   document.addEventListener('pointermove', event => {
@@ -585,6 +586,7 @@
     }
     if (phase?.peer && !routes.some(r => r.id === phase.peer.id)) {
       phase.secondFlight?.cancel();
+      phase.secondSnap?.remove();
       phase.peer = null;
     }
     showLinks(routes, run);
@@ -625,8 +627,7 @@
     // Gestures belong to one cue only. Without an active handoff, retire them
     // so a later switch or failure never inherits an old landing effect.
     if (!phase) for (const actor of actors.values()) delete actor.shell.dataset.gesture;
-    // The waiting partner gets its own restrained cue, never the playful
-    // idle repertoire that belongs to an unoccupied room.
+    const role = office.update(run, routes, phase, cancelling);
     clearTimeout(expiry);
     const now = Date.now();
     let nextExpiry = Infinity;
@@ -645,7 +646,7 @@
       actor.shell.toggleAttribute('data-working', job?.status === 'running' && !handingOff &&
         !job.cancelling && !awaiting.has(job.id));
       if (ensemble && actor.agent !== run.to && actor.agent !== run.from) {
-        if (handingOff) pose(actor, 'ready', '准备接收');
+        if (handingOff) pose(actor, 'surprised', '准备接收');
         else if (job) {
           const other = activityFor(job);
           pose(actor, other.pose, other.label);
@@ -676,7 +677,7 @@
     const worker = actors.get(run.to);
     const activity = activityFor(run);
     if (returning) {
-      pose(sender, phase.landed ? 'cheer' : 'ready', phase.landed ? '收到回复' : '接收回复');
+      pose(sender, phase.landed ? 'surprised' : 'ready', phase.landed ? '收到回复' : '接收回复');
       pose(worker, phase.landed ? 'cheer' : 'toss', phase.landed ? '已回报' : '正在交付');
       text(byId('task-detail'), phase.landed ? (run.metadataOnly?'已记录状态，未保存回复':'回复已写入历史记录') : agents[run.to].name + ' 正在交回结果');
     } else if (phase?.kind === 'cancelled' || cancelling) {
@@ -690,13 +691,17 @@
       text(byId('task-detail'), run.error || statusLabels[run.status]);
     } else if (phase?.kind === 'dispatch' && !phase.landed) {
       pose(sender, 'toss', '正在派单');
-      pose(worker, 'ready', '准备接收');
+      pose(worker, 'surprised', '准备接收');
       text(byId('task-detail'), agents[run.from].name + ' 已提交派单');
     } else {
       if (ensemble?.kind === 'chain' && inbound(run.from)) {
         const parent = activityFor(inbound(run.from));
         pose(sender, parent.pose, parent.label);
-      } else pose(sender, 'wait', run.position > 0 ? '等待队列' : '等待回报');
+      } else {
+        const supervise = role?.mode === 'wait' && role.top === sender.agent;
+        pose(sender, supervise ? (sender.art === 'gpt' ? 'proud' : 'toss') : 'wait',
+          run.position > 0 ? '等待队列' : '等待回报');
+      }
       pose(worker, activity.pose, activity.label);
       text(byId('task-detail'), activity.detail);
     }
@@ -779,12 +784,14 @@
     prepare(from, 'send', direction, steps.send);
     prepare(to, 'expect', -direction, steps.receive);
     const frames = arc(room, origin, destination, isReturn, steps);
+    if (!isReturn) window.trioOffice.snap(elements.flight, room, origin, destination, steps);
     if (phase.peer) {
       const peer = actors.get(phase.peer.to);
       const dest = peer.shell.querySelector('.actor-motion').getBoundingClientRect();
       const opposite = approach(origin, dest, true);
       prepare(peer, 'expect', dest.left > origin.left ? -1 : 1, opposite.receive);
       const path = arc(room, origin, dest, false, opposite);
+      phase.secondSnap = window.trioOffice.snap(elements.flight, room, origin, dest, opposite);
       phase.secondFlight = launch(elements.flight, path, false, () => {});
     }
     phase.flight = launch(elements.flight, frames, isReturn, () => deliver(phase));
@@ -1210,7 +1217,6 @@
   }
 
   function retireMotion() {
-    if (!cue) return;
     clearCue();
     renderScene();
   }
