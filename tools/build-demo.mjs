@@ -68,11 +68,25 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
   const reset = node('button', '', '重置演示');
   const fail = node('button', '', '模拟失败');
   fail.id = 'demo-fail';
-  actions.append(complete, fail, reset);
+  const send = node('button', '', '模拟派单 · Codex → ZCode');
+  send.id = 'demo-send';
+  actions.append(send, complete, fail, reset);
   byId('family').before(actions);
   const fifo = [];
   const queueState = { paused: false, pauseOnFailure: false, reason: null, revision: 0 };
   let clock;
+  const steps = new Set();
+  function scheduleActivity(run, phase, delay) {
+    const timer = setTimeout(() => {
+      steps.delete(timer);
+      if (fifo[0] !== run || run.status !== 'running') return;
+      const event = {phase, at:new Date().toISOString()};
+      run.timeline.push(event);
+      run.activity = {kind:'event', ...event};
+      display();
+    }, delay);
+    steps.add(timer);
+  }
   function pump() {
     queueState.revision++;
     const idle = queueState.paused && !clock;
@@ -80,11 +94,15 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
       r.position = i + Number(idle);
       r.status = r.position ? 'queued' : 'running';
     });
+    send.disabled = Boolean(fifo.length || idle);
     if (fifo.length && !clock && !idle) {
       const current = fifo[0];
       current.startedAt = new Date().toISOString();
       current.timeline = [{ phase: 'session', at: current.startedAt }];
       current.activity = { kind: 'event', ...current.timeline[0] };
+      scheduleActivity(current, 'search', 2600);
+      scheduleActivity(current, 'processing', 5400);
+      scheduleActivity(current, 'reply', 9300);
       clock = setTimeout(() => settle(current.id, false), 12000);
     }
   }
@@ -147,6 +165,8 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
     if (pos >= 0) {
       if (pos === 0 && clock) {
         clearTimeout(clock);
+        for (const timer of steps) clearTimeout(timer);
+        steps.clear();
         clock = null;
         if (failed && queueState.pauseOnFailure) {
           queueState.paused = true;
@@ -190,6 +210,11 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
     );
     display();
   }
+  send.onclick = () => simulateSubmit({
+    requestId: crypto.randomUUID(), from: 'codex', target: 'zcode',
+    title: '检查桌面看板的交接状态', model: 'deepseek-v4.1-flash',
+    mode: 'plan', timeout: 60, idleTimeout: 0,
+  });
   complete.onclick = () => {
     if (!complete.disabled) settle(getStageId(), false);
   };
@@ -206,14 +231,14 @@ const policy =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 let html = read('index.html')
   .replace('<head>', () => '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">')
-  .replace('<link rel="stylesheet" href="src/glass.css">', () => '<style>' + read('src/glass.css') + '</style>')
+  .replace(/<link rel="stylesheet" href="(src\/(?:glass|lens)\.css)">/g, (_, file) => '<style>' + read(file) + '</style>')
   .replace('<title>', '<title>离线模拟 · ')
   .replace(
     '<link rel="stylesheet" href="src/stage.css">',
     () =>
       '<style>' +
       read('src/stage.css') +
-      '.demo-controls{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}.demo-controls button{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 11px;color:var(--lilac);cursor:pointer}.demo-controls button:first-child{background:var(--lilac);color:white}.demo-controls button:disabled{opacity:.55}</style>'
+      '.demo-controls{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}.demo-controls button{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 11px;color:var(--lilac);cursor:pointer}.demo-controls button{border-radius:22px;box-shadow:var(--sheen);background:#ffffff99}.demo-controls button:first-child{background:var(--lilac);color:white}.demo-controls button:disabled{opacity:.55}</style>'
   )
   .replace(/<script defer src="(src\/[a-z0-9-]+\.js)"><\/script>/g, (_, name) => {
     // Follow the dashboard's script order, including future UI modules.

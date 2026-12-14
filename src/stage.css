@@ -410,7 +410,6 @@ a { color: var(--lilac); }
 .actor:last-child[data-pose="toss"] .actor-body { animation-name: prepare-return; }
 .actor[data-pose="cheer"] .actor-body { animation: cheer .8s cubic-bezier(.23,.62,.32,1) 2; }
 .actor[data-pose="trouble"] .actor-body { animation: trouble .38s ease 2; }
-.actor[data-gesture="catch"] .actor-motion { animation: catch .5s ease-out; }
 .actor-prop {
   position: absolute;
   top: 19%;
@@ -528,9 +527,6 @@ a { color: var(--lilac); }
 .actor[data-waiting] .actor-prop i:nth-child(3) { animation-delay: .38s !important; }
 .actor[data-waiting] .actor-body { animation: wait-hold 3.6s ease-in-out infinite; }
 .actor[data-waiting] .actor-aura { --aura: #c8bdf062; }
-.actor[data-gesture="expect"] .actor-motion { animation: expect .86s ease-in-out both; }
-.actor[data-gesture="catch"] .actor-aura { animation: receive-glow .64s ease-out; }
-.actor[data-gesture="catch"] .nameplate { border-color: #b9a4ef; box-shadow: 0 4px 16px #6845cf26; }
 .nameplate {
   position: absolute;
   bottom: 0;
@@ -654,7 +650,6 @@ a { color: var(--lilac); }
   box-shadow: 0 4px 15px #54356a65, 0 0 23px #ffe0a8df;
 }
 .flight-path .envelope::after { width: 31px; height: 31px; inset-block-start: -18px; }
-.flight-path .envelope.returning { color: #89601f; background: #fff1d2; }
 
 .archive-paper {
   max-height: 676px;
@@ -957,7 +952,6 @@ a { color: var(--lilac); }
 @keyframes type { 0%, 100% { transform: translateY(0) scale(1.018, .985); } 46% { transform: translateY(-4px) scale(.985, 1.025); } }
 @keyframes prepare-toss { 0% { transform: rotate(-6deg) scale(1.04, .95); } 48% { transform: translate(9px, -12px) rotate(7deg) scale(.96, 1.06); } 100% { transform: rotate(2deg); } }
 @keyframes prepare-return { 0% { transform: rotate(6deg) scale(1.04, .95); } 48% { transform: translate(-9px, -12px) rotate(-7deg) scale(.96, 1.06); } 100% { transform: rotate(-2deg); } }
-@keyframes catch { 0% { transform: rotate(-5deg) scale(.97, 1.03); } 46% { transform: rotate(3deg) scale(1.06, .94); } 78% { transform: rotate(-1deg); } }
 @keyframes cheer { 0%, 100% { transform: scale(1.01, .99); } 15% { transform: scale(1.08, .93); } 50% { transform: translateY(-18px) scale(.95, 1.06); } }
 @keyframes trouble { 30% { transform: translateX(-5px) rotate(-2deg); } 70% { transform: translateX(4px) rotate(2deg); } }
 @keyframes thought { 50% { opacity: .25; transform: translateY(-2px); } }
@@ -980,12 +974,6 @@ a { color: var(--lilac); }
   50% { opacity: 1; transform: translateY(-3px); }
 }
 @keyframes wait-dot { 0%, 100% { opacity: .35; transform: scale(.86); } 45% { opacity: 1; transform: scale(1); } }
-@keyframes expect {
-  0% { transform: translateY(0); }
-  42% { transform: translateY(2px) scale(.985, 1.015); }
-  72% { transform: translateY(-2px) scale(1.005, .995); }
-  100% { transform: translateY(0); }
-}
 @keyframes receive-glow {
   0% { opacity: .5; transform: scale(.9); }
   46% { opacity: 1; transform: scale(1.07); }
@@ -1319,3 +1307,84 @@ a { color: var(--lilac); }
 #receipt-confirmed button {border:none;background:transparent;color:inherit;font-size:22px;cursor:pointer;}
 #receipt-box {color:var(--ink);background:var(--lilac-wash);}
 #job-form #lookup-receipt {padding:8px 0 0;}
+
+/* Each animated frame uses the same coordinate space as the room. */
+.flight-path .carrier {
+  position:absolute;
+  inset:0;
+  transform-origin:0 0;
+  pointer-events:none;
+}
+.carrier .envelope, .carrier .wake {
+  position:absolute;
+  translate:-50% -50%;
+  border:1px solid #ffffffe8;
+}
+.flight-path .carrier .envelope {
+  width:48px;
+  height:35px;
+  color:white;
+  border-radius:10px;
+  background:linear-gradient(155deg,#a1d4ff 0%,#5775fa 45%,#5f46e3);
+  box-shadow:inset 0 2px 5px #fffa, 0 0 0 4px #ffffff70,0 7px 19px #354ddb59;
+}
+.flight-path .carrier .envelope.returning {
+  background:linear-gradient(155deg,#82eff7,#0cc6ad 50%,#108b8f);
+  box-shadow:inset 0 2px 5px #fffa,0 0 0 4px #ffffff70,0 7px 19px #08a49966;
+}
+.carrier .envelope::after {border-width:0 2px 2px 0;border-radius:4px}
+.carrier .wake {
+  width:var(--bead);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:#ffffffea;
+  box-shadow:0 0 7px #6475ffad;
+}
+[data-handoff="return"] .wake {box-shadow:0 0 8px #0badac}
+.actor:first-child {--toward:1}
+.actor:last-child {--toward:-1}
+.actor[data-gesture="send"] .actor-motion {animation:send-letter .68s ease-in-out}
+.actor[data-gesture="expect"] .actor-motion {animation:expect .96s ease-in-out both}
+.actor[data-gesture="catch"] .actor-motion {animation:catch .56s ease-out}
+.actor[data-gesture="catch"] .actor-aura {animation:receive-glow .64s ease-out}
+.actor[data-gesture="catch"] .nameplate {border-color:white;box-shadow:var(--sheen),0 0 23px #677fee57}
+[data-handoff="return"] .actor[data-gesture="catch"] .nameplate {box-shadow:var(--sheen),0 0 25px #27cec660}
+.actor[data-gesture="catch"] .actor-motion::after {
+  position:absolute;
+  content:"";
+  top:64%;
+  left:calc(50% + 26% * var(--toward));
+  width:68px;
+  aspect-ratio:1;
+  pointer-events:none;
+  border-radius:50%;
+  border:3px solid white;
+  box-shadow:0 0 14px #ceeeff,inset 0 0 10px #ceeeff;
+  opacity:0;
+  animation:contact-ring .47s ease-out;
+}
+@keyframes contact-ring {
+  from {opacity:.92;transform:translate(-50%,-50%) scale(.28)}
+  to {opacity:0;transform:translate(-50%,-50%) scale(1.65)}
+}
+@keyframes send-letter {
+  14% {transform:translateY(4px) rotate(calc(-3deg * var(--toward)))}
+  34% {transform:translateY(-5px) rotate(calc(5deg * var(--toward)))}
+  68% {transform:rotate(calc(-1.5deg * var(--toward)))}
+}
+@keyframes expect {
+  56% {transform:translateY(3px)}
+  100% {transform:translateY(-3px) rotate(calc(3deg * var(--toward)))}
+}
+@keyframes catch {
+  0% {transform:translateY(-3px) rotate(calc(3deg * var(--toward)))}
+  24% {transform:translateY(5px) rotate(calc(-3deg * var(--toward)))}
+  61% {transform:translateY(-3px) rotate(calc(1deg * var(--toward)))}
+}
+.status[data-state="cancelled"],.status[data-state="cancelling"] {color:#405279;background:#eef4ffcc}
+.status[data-state="completed"]::before{background:var(--green)}
+.status[data-state="interrupted"]::before{background:#c24455}
+[data-handoff="cancelled"] .nameplate span {color:var(--muted)}
+@media (prefers-reduced-motion:reduce) {
+  .flight-path {display:none}
+}

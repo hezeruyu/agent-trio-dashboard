@@ -76,19 +76,28 @@
   let pickerKey = '';
   let historyKey = null;
   const actors = new Map();
-  // Move the rim light locally. Pet movement and task updates are independent.
-  for (const surface of document.querySelectorAll('.stage, .app-bar, .archive')) {
-    let frame = 0;
-    surface.addEventListener('pointermove', event => {
-      if (motionPreference.matches || event.pointerType !== 'mouse' || frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        const bounds = surface.getBoundingClientRect();
-        surface.style.setProperty('--glint-x', (event.clientX - bounds.left) + 'px');
-        surface.style.setProperty('--glint-y', (event.clientY - bounds.top) + 'px');
-      });
+  // One measurement per hovered control and surface, even during fast mouse moves.
+  let highlightFrame, pointer;
+  document.addEventListener('pointermove', event => {
+    if (motionPreference.matches || event.pointerType !== 'mouse') return;
+    pointer = event;
+    if (highlightFrame) return;
+    highlightFrame = requestAnimationFrame(() => {
+      highlightFrame = null;
+      const {target, clientX, clientY} = pointer;
+      if (!target?.isConnected || motionPreference.matches) return;
+      const surface = target.closest('.stage, .app-bar, .archive');
+      const lens = target.closest('.app-bar button, .switcher-item, .history-entry, dialog button');
+      for (const el of [surface, lens]) {
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        const prefix = el === lens ? '--lens-' : '--glint-';
+        el.style.setProperty(prefix + 'x', (clientX - rect.left) * 100 / rect.width + '%');
+        el.style.setProperty(prefix + 'y', (clientY - rect.top) * 100 / rect.height + '%');
+      }
     });
-  }
+  }, { passive: true });
 
   const historyToggle = byId('history-toggle');
   const archivePane = byId('archive-pane');
@@ -189,7 +198,7 @@
   }
 
   function selectActiveRun(id, focusTarget = false) {
-    if (!id || selectedId === id) return;
+    if (!id || (selectedId === id && stageId === id)) return;
     selectedId = id;
     clearCue();
     renderScene();
@@ -267,18 +276,20 @@
       pickerKey = key;
     }
     const multi = runs.length >= 2;
+    const showingResult = cue && cue.kind !== 'dispatch';
     elements.picker.hidden = !multi;
     if (strip) {
       strip.hidden = !multi;
       for (const button of strip.querySelectorAll('.switcher-item')) {
-        const current = button.dataset.runId === run?.id;
+        const selected = button.dataset.runId === run?.id;
+        const current = selected && !showingResult;
         button.classList.toggle('is-current', current);
         if (current) {
           button.setAttribute('aria-current', 'true');
           button.tabIndex = 0;
         } else {
           button.removeAttribute('aria-current');
-          button.tabIndex = -1;
+          button.tabIndex = selected ? 0 : -1;
         }
       }
     }
@@ -482,8 +493,9 @@
     // its flight and gesture instead of landing a stale envelope on a new scene.
     if (cue && snapshot) {
       const source = snapshot.runs.find(r => r.id === cue.run.id);
-      const stale = !source || source.cancelling || awaiting.has(source.id) ||
-        (cue.kind === 'dispatch' ? !active(source) : active(source));
+      const stale = !source || (cue.kind === 'dispatch'
+        ? !active(source) || source.cancelling || awaiting.has(source.id)
+        : source.status !== cue.run.status);
       if (stale) clearCue();
     }
     const run = cue && cue.kind !== 'dispatch' ? cue.run : current;
@@ -497,8 +509,12 @@
     elements.workroom.dataset.idle = String(!run);
     if (run) participants = [run.from, run.to];
     const lineup = participants.map(agent => {
-      const identity = participant(agent, run, snapshot?.runs ?? []);
       const current = actors.get(agent);
+      // Stay with the last known character between tasks. Never infer a live
+      // model from this placeholder when another task arrives.
+      const identity = !run && current && current.art !== 'unknown'
+        ? { ...identify({modelId:current.art}), source:'形象', detail:'待机角色' }
+        : participant(agent, run, snapshot?.runs ?? []);
       const actor = current?.art === identity.art ? current : makeActor(agent, identity);
       const requested = identity.source === '请求模型';
       const label = actor.shell.querySelector('strong');
@@ -527,6 +543,8 @@
     stopButton.disabled = Boolean(cancelling);
     text(stopButton, cancelling ? '取消请求中…' : '取消任务');
     const phase = run && cue?.run.id === run.id ? cue : null;
+    elements.workroom.dataset.handoff = phase?.kind ?? '';
+    elements.workroom.toggleAttribute('data-landed', Boolean(phase?.landed));
     // Gestures belong to one cue only. Without an active handoff, retire them
     // so a later switch or failure never inherits an old landing effect.
     if (!phase) for (const actor of actors.values()) delete actor.shell.dataset.gesture;
@@ -535,19 +553,21 @@
     const waiting = run && !phase && !cancelling && active(run) ? run.from : null;
     for (const actor of actors.values()) {
       actor.pet.setIdle(!run);
-      actor.shell.toggleAttribute('data-working', run?.status === 'running' && actor.agent === run.to &&
+      actor.shell.toggleAttribute('data-working', !cancelling && run?.status === 'running' && actor.agent === run.to &&
         !(cue?.kind === 'dispatch' && !cue.landed));
       actor.shell.toggleAttribute('data-waiting', Boolean(waiting) && actor.agent === waiting);
     }
     if (!run) return;
 
     const returning = phase?.kind === 'return';
-    const status = phase?.kind === 'dispatch' && !phase.landed ? '派单中'
-      : returning && !phase.landed ? '回报中' : stateLabel(run);
+    const status = cancelling && active(run) ? '正在取消'
+      : phase?.kind === 'dispatch' && !phase.landed ? '派单中'
+      : returning && !phase.landed ? '回报中'
+      : active(run) ? stateLabel(run) : statusLabels[run.status];
     text(byId('task-route'), (run.command === 'resume' ? '续接 · ' : '') + (returning ? routeLabel(run.to, run.from) : routeLabel(run.from, run.to)));
     text(byId('task-title'), run.title);
     const statusElement = byId('task-status');
-    statusElement.dataset.state = run.status;
+    statusElement.dataset.state = cancelling && active(run) ? 'cancelling' : run.status;
     text(statusElement, status);
     text(byId('task-model'), identify(run).detail);
 
@@ -558,6 +578,11 @@
       pose(sender, phase.landed ? 'cheer' : 'ready', phase.landed ? '收到回复' : '接收回复');
       pose(worker, phase.landed ? 'cheer' : 'toss', phase.landed ? '已回报' : '正在交付');
       text(byId('task-detail'), phase.landed ? (run.metadataOnly?'已记录状态，未保存回复':'回复已写入历史记录') : agents[run.to].name + ' 正在交回结果');
+    } else if (phase?.kind === 'cancelled' || cancelling) {
+      const done = phase?.kind === 'cancelled';
+      pose(sender, 'wait', done ? '已收回' : '请求取消');
+      pose(worker, 'ready', done ? '已取消' : '等待确认');
+      text(byId('task-detail'), done ? '取消记录已保存' : '正在等待客户端确认取消');
     } else if (phase?.kind === 'trouble') {
       pose(sender, 'ready', '收到状态');
       pose(worker, 'trouble', statusLabels[run.status]);
@@ -576,10 +601,24 @@
   function clearCue() {
     if (!cue) return;
     clearTimeout(cue.timer);
+    cue.receipt?.removeAttribute('data-received');
     cue.flight?.cancel();
     cue = null;
     elements.flight.replaceChildren();
     for (const actor of actors.values()) delete actor.shell.dataset.gesture;
+  }
+
+  function linger(phase, duration) {
+    if (cue !== phase) return;
+    if (phase.kind !== 'dispatch') {
+      phase.receipt = [...elements.archive.querySelectorAll('details')].find(d => d.dataset.id === phase.run.id);
+      phase.receipt?.setAttribute('data-received', phase.kind);
+    }
+    phase.timer = setTimeout(() => {
+      if (cue !== phase) return;
+      clearCue();
+      renderScene();
+    }, duration);
   }
 
   function deliver(phase) {
@@ -587,8 +626,10 @@
     phase.landed = true;
     const target = phase.kind === 'return' ? phase.run.from : phase.run.to;
     const actor = actors.get(target);
-    if (actor) actor.shell.dataset.gesture = 'catch';
+    if (actor && phase.flight) actor.shell.dataset.gesture = 'catch';
     renderScene();
+    // A slow paint must not shorten the reaction or erase it before landing.
+    linger(phase, phase.kind === 'return' ? 1580 : 630);
   }
 
   function flyEnvelope(phase) {
@@ -604,37 +645,10 @@
     const origin = from.shell.querySelector('.actor-motion').getBoundingClientRect();
     const destination = to.shell.querySelector('.actor-motion').getBoundingClientRect();
     if (!room.width || !room.height) return deliver(phase);
-    const direction = isReturn ? -1 : 1;
-    const x1 = origin.left - room.left + origin.width * (.5 + direction * .2);
-    const x2 = destination.left - room.left + destination.width * (.5 - direction * .16);
-    // Keep the arc anchored above both nameplates if the stage resizes mid-handoff.
-    const y = Math.min(room.height * .52, origin.top - room.top + origin.height * .6);
-    // The return trip carries the finished answer: a higher, longer arc reads
-    // as a delivery being handed back rather than a fresh order going out.
-    const height = Math.min(isReturn ? 112 : 92, room.height * (isReturn ? .25 : .21));
-    // Never let the arc peak leave the room; the envelope must stay visible
-    // and well clear of the nameplates at the bottom.
-    const peak = Math.max(14, y - height);
-    const at = (x, y, angle, scale) => ({
-      left: (x / room.width * 100) + '%',
-      top: (y / room.height * 100) + '%',
-      transform: 'translate(-50%, -50%) rotate(' + angle + 'deg) scale(' + scale + ')',
-    });
-
+    from.shell.dataset.gesture = 'send';
     to.shell.dataset.gesture = 'expect';
-    const envelope = node('i', 'envelope' + (isReturn ? ' returning' : ''));
-    elements.flight.replaceChildren(envelope);
-    phase.flight = envelope.animate([
-      { ...at(x1 - direction * 9, y + 12, -direction * 22, .56), opacity: 0 },
-      { ...at(x1, y, -direction * 14, 1), opacity: 1, offset: .16 },
-      { ...at((x1 + x2) / 2, peak, direction * 12, 1.18), opacity: 1, offset: .52 },
-      { ...at(x2 + direction * 2, y - 6, direction * 6, .92), opacity: 1, offset: .88 },
-      { ...at(x2, y + 2, direction * 2, .72), opacity: 0 },
-    ], { duration: isReturn ? 940 : 820, easing: 'cubic-bezier(.34,.08,.32,.98)', fill: 'both' });
-    phase.flight.finished.then(() => {
-      envelope.remove();
-      deliver(phase);
-    }, () => {});
+    const frames = window.trioHandoff.arc(room, origin, destination, isReturn);
+    phase.flight = window.trioHandoff.launch(elements.flight, frames, isReturn, () => deliver(phase));
   }
 
   function startCue(kind, run) {
@@ -644,12 +658,9 @@
     text(elements.announcement, routeLabel(run.from, run.to) + ' · ' + run.title +
       ' · ' + (kind === 'dispatch' ? '已派单' : statusLabels[run.status]));
     renderScene();
-    if (kind !== 'trouble') flyEnvelope(phase);
-    phase.timer = setTimeout(() => {
-      if (cue !== phase) return;
-      clearCue();
-      renderScene();
-    }, kind === 'dispatch' ? 1220 : 2650);
+    if (cue !== phase) return;
+    if (kind === 'dispatch' || kind === 'return') flyEnvelope(phase);
+    else linger(phase, kind === 'cancelled' ? 1680 : 2650);
   }
 
   function historyEntry(run) {
@@ -657,7 +668,7 @@
     const details = node('details', 'history-entry');
     const summary = node('summary');
     const model = identify(run);
-    const kind = run.error || run.status === 'failed' || run.status === 'interrupted' ? 'error'
+    const kind = run.status === 'cancelled' ? 'note' : run.error || run.status === 'failed' || run.status === 'interrupted' ? 'error'
       : run.metadataOnly ? 'record' : 'reply';
     details.dataset.id = run.id;
     details.dataset.state = run.status;
@@ -714,7 +725,7 @@
     const reply = run.response || run.error;
     if (reply) {
       const preview = node('span', 'entry-preview', reply.slice(0, 170));
-      preview.dataset.kind = run.response ? 'reply' : 'error';
+      preview.dataset.kind = kind;
       summary.append(preview);
     }
 
@@ -749,7 +760,7 @@
     }
     if (facts.length) content.append(node('p', 'entry-date', facts.join(' · ')));
 
-    const bodyKind = run.response ? 'reply' : run.error || run.status === 'failed' || run.status === 'interrupted' ? 'error' : run.metadataOnly ? 'record' : 'note';
+    const bodyKind = run.status === 'cancelled' ? 'note' : run.response ? 'reply' : run.error || run.status === 'failed' || run.status === 'interrupted' ? 'error' : run.metadataOnly ? 'record' : 'note';
     const kindCaption = bodyKind === 'reply' ? '回报正文' : bodyKind === 'error' ? '异常说明' : bodyKind === 'record' ? '仅记录调用' : '状态记录';
     const replyWrap = node('div', 'entry-outcome');
     replyWrap.dataset.kind = bodyKind;
@@ -916,11 +927,6 @@
     byId('history-empty').hidden = entries.length > 0;
   }
 
-  function fresh(time) {
-    const elapsed = Date.now() - Date.parse(time);
-    return elapsed >= -1000 && elapsed < 9000;
-  }
-
   function applySnapshot(next) {
     const before = snapshot?.runs;
     const viewing = before?.find((run) => run.id === stageId && active(run));
@@ -932,17 +938,18 @@
     if(next.practice) text(elements.connection,'本地演练');
     updateHistory(next.runs);
 
-    const now = viewing && next.runs.find((run) => run.id === viewing.id);
-    if (document.visibilityState === 'visible' && now && !active(now) && fresh(now.finishedAt ?? now.updatedAt)) {
-      startCue(now.status === 'completed' ? 'return' : 'trouble', now);
-      return;
-    }
-    const incoming = next.runs.find((run) => run.id === selectedId && active(run)) ?? next.runs.find(active);
+    // Never replay history on load or reconnect. Only the person watching this
+    // task sees its return, even when another task finishes in parallel.
+    const visible = Boolean(before) && document.visibilityState === 'visible';
+    const now = Date.now();
+    const finished = viewing && next.runs.find(run => run.id === viewing.id);
+    const outcome = viewing && window.trioHandoff.decide({previous:viewing, current:finished, visible, now});
+    if (outcome) return startCue(outcome, finished);
+    const incoming = next.runs.find(run => run.id === selectedId && active(run)) ?? next.runs.find(active);
     if (cue?.kind === 'dispatch' && cue.run.id !== incoming?.id) clearCue();
-    const newEntry = before && incoming && !before.some((run) => run.id === incoming.id);
-    if (!cue && newEntry && document.visibilityState === 'visible' && fresh(incoming.at)) {
-      startCue('dispatch', incoming);
-      return;
+    const previous = incoming && before?.find(run => run.id === incoming.id);
+    if (!cue && window.trioHandoff.decide({previous, current:incoming, visible, now}) === 'dispatch') {
+      return startCue('dispatch', incoming);
     }
     renderScene();
   }
@@ -1033,6 +1040,16 @@
     if (message.body) item.append(node('p', '', message.body));
     byId('demo-messages').append(item);
   }
+
+  function retireMotion() {
+    if (!cue) return;
+    clearCue();
+    renderScene();
+  }
+  motionPreference.addEventListener('change', retireMotion);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) retireMotion();
+  });
 
   renderScene();
   if (typeof window.trioOfflineDemo === 'function') {

@@ -1,0 +1,74 @@
+/* Liquid-glass lens highlights & restrained press/focus states for key controls. */
+:root {
+  --lens-glow: 0 0 0 2px #ffffffeb, 0 0 0 4px #2946cfd9;
+}
+.app-bar button, .switcher-item, .history-entry, body dialog button {
+  --lens-spot: radial-gradient(125px circle at var(--lens-x, 50%) var(--lens-y, 24%), #ffffffb8, #ffffff2b 48%, transparent 76%);
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.app-bar button:not(.primary), body dialog button:not(.primary, [value="stop"]) { color: #0e193d; }
+#job-form :is(#load-models, #lookup-receipt, #clear-job) { color: #1d368a; }
+body dialog :is([id$="-close"], #dismiss) {
+  color: #1a2d66;
+  background-color: #e4ecffbd;
+  box-shadow: inset 0 1px 1px #fff;
+}
+
+.switcher-item .switcher-title, .history-entry .entry-title { color: #0e193d; }
+.switcher-item .switcher-route, .history-entry :is(.entry-top, .entry-route) { color: #1d368a; }
+.switcher-item .switcher-model, .history-entry :is(.entry-time, .entry-preview:not([data-kind="error"]), .entry-model) { color: #2f4169; }
+
+@media (hover: hover) {
+  :is(.app-bar button:not(.primary), .switcher-item, body dialog button:not(.primary, [value="stop"])):hover:not(:disabled) {
+    border-color: #ffffff;
+    background-image: var(--lens-spot);
+    box-shadow: var(--sheen), 0 6px 16px -4px #374c962b;
+  }
+  .switcher-item.is-current:hover:not(:disabled) {
+    box-shadow: var(--sheen), 0 0 0 3px #5e8fff, 0 6px 16px -4px #4364e247;
+  }
+  :is(.app-bar button.primary, body dialog button.primary):hover:not(:disabled) {
+    background-image: radial-gradient(120px circle at var(--lens-x, 50%) var(--lens-y, 20%), #ffffff4a, transparent 72%), linear-gradient(145deg, #627aff, #354bf2 60%, #4142d8);
+    box-shadow: inset 0 1px 3px #ffffffd9, inset 0 -2px 5px #1e2fb566, 0 6px 18px -3px #314ce04a;
+  }
+  #stop-dialog button[value="stop"]:hover:not(:disabled) {
+    background-image: radial-gradient(110px circle at var(--lens-x, 50%) var(--lens-y, 20%), #ffffff38, transparent 70%);
+    box-shadow: inset 0 1px 2px #ffffffb3, 0 5px 14px -3px #7a2c3040;
+  }
+  .history-entry:hover, .run-list .history-entry:hover {
+    border-color: #ffffffeb;
+    background-image: var(--lens-spot), linear-gradient(155deg, #ffffffde, #f0f6ffd4);
+    box-shadow: inset 0 1px 2px #fff, 0 6px 18px -6px #314b8c24;
+  }
+  .history-entry summary:hover { background: transparent; }
+}
+
+:is(.app-bar button, .switcher-item, body dialog button):active:not(:disabled), .history-entry summary:active {
+  box-shadow: inset 0 1px 3px #283c7a29, inset 0 0 0 1px #ffffffc4;
+}
+:is(.app-bar button, .switcher-item, .history-entry summary, body dialog button):focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--sheen), var(--lens-glow);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-bar button, .switcher-item, .history-entry, body dialog button {
+    transition: background-color .18s ease, border-color .18s ease, box-shadow .2s ease, scale .18s var(--snap), translate .2s var(--snap);
+  }
+  :is(.app-bar button, .switcher-item):hover:not(:disabled) { translate: 0 -1px; filter: none; }
+  :is(.app-bar button, .switcher-item, body dialog button):active:not(:disabled) { scale: .985; translate: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-bar button, .switcher-item, .history-entry, body dialog button {
+    transition: none !important; translate: none !important; scale: none !important;
+  }
+}
+
+/* Mark just the receipt being delivered. Never move the user's scroll position. */
+.archive-paper .history-entry[data-received] {
+  border-color:var(--receipt-color,#92a5c7);
+  box-shadow:inset 0 0 0 1px white,0 0 0 2px #ffffff78,0 4px 14px #42628c23;
+}
+.history-entry[data-received="return"] {--receipt-color:#0dad95}
+.history-entry[data-received="trouble"] {--receipt-color:#dc6876}

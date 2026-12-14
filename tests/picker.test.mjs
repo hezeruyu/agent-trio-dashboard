@@ -121,6 +121,8 @@ function createHarness(runs) {
     statusLabels: { cancelled: '已取消', queued: '已派单', running: '执行中', completed: '已回报', failed: '执行失败', interrupted: '执行中断' },
     snapshot: { runs },
     selectedId: null,
+    stageId: null,
+    cue: null,
     pickerKey: '',
     renderCount: 0,
   };
@@ -218,4 +220,18 @@ test('multiple active runs render compact cards with route, execution/queue stat
   ids.get('active-switcher').dispatch('keydown', { key: 'Home' });
   assert.equal(sandbox.getSelectedId(), 'r1');
   assert.equal(doc.activeElement, items[0]);
+});
+
+test('a receipt does not mark another running job as selected, but the toolbar is focusable', () => {
+  const {ids,sandbox} = createHarness(['a','b'].map(id => ({
+    id, title:id, from:'codex', to:'zcode', status:'running',
+  })));
+  sandbox.cue = { kind:'return' };
+  sandbox.liveSelection();
+  const items = ids.get('active-switcher').querySelectorAll('.switcher-item');
+  assert.equal(items[0].getAttribute('aria-current'), null);
+  assert.equal(items[0].tabIndex, 0);
+  sandbox.cue = null;
+  sandbox.liveSelection();
+  assert.equal(items[0].getAttribute('aria-current'), 'true');
 });
