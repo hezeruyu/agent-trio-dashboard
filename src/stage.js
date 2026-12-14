@@ -1,6 +1,11 @@
 (() => {
   'use strict';
 
+  const desktop = location.protocol === 'http:' && location.hostname === '127.0.0.1'
+    && new URLSearchParams(location.search).get('desktop') === '1';
+  const wakes = desktop && window.trioWindowFocus.tracker();
+  const windowTitle = 'Agent Trio Live [' + location.port + ']';
+  if (desktop) document.title = windowTitle;
   const agents = { gemini:{name:'Antigravity'}, codex:{name:'Codex'}, zcode:{name:'ZCode'} };
   const {identify, participant} = window.trioIdentity;
   const statusLabels = {
@@ -503,6 +508,7 @@
     renderQueue(run);
     renderRelay(run);
     trace.render(run);
+    if (desktop && !run) document.title = windowTitle;
     elements.quiet.hidden = Boolean(run);
     elements.taskBar.hidden = !run;
     elements.taskFooter.hidden = !run;
@@ -569,6 +575,7 @@
     const statusElement = byId('task-status');
     statusElement.dataset.state = cancelling && active(run) ? 'cancelling' : run.status;
     text(statusElement, status);
+    if (desktop) document.title = windowTitle + ' · ' + status;
     text(byId('task-model'), identify(run).detail);
 
     const sender = actors.get(run.from);
@@ -659,6 +666,7 @@
       ' · ' + (kind === 'dispatch' ? '已派单' : statusLabels[run.status]));
     renderScene();
     if (cue !== phase) return;
+    if (desktop && kind === 'dispatch') wakes.started(run.id);
     if (kind === 'dispatch' || kind === 'return') flyEnvelope(phase);
     else linger(phase, kind === 'cancelled' ? 1680 : 2650);
   }
@@ -942,6 +950,15 @@
     // task sees its return, even when another task finishes in parallel.
     const visible = Boolean(before) && document.visibilityState === 'visible';
     const now = Date.now();
+    // The one-shot desktop wake targets exactly one dispatch, including a
+    // cold first snapshot. A normal page load never replays existing runs.
+    const focus = desktop && wakes.next(next, !document.hidden, now);
+    if (focus?.action === 'dispatch') {
+      selectedId = focus.id;
+      return startCue('dispatch', next.runs.find(r => r.id === focus.id));
+    } else if (focus?.action === 'receipt' && viewing?.id !== focus.id) {
+      reveal(focus.id);
+    }
     const finished = viewing && next.runs.find(run => run.id === viewing.id);
     const outcome = viewing && window.trioHandoff.decide({previous:viewing, current:finished, visible, now});
     if (outcome) return startCue(outcome, finished);
@@ -1000,6 +1017,7 @@
     let delay = document.hidden ? 5000 : 750;
     try {
       const headers = {...auth,'X-Trio-Progress':'1'};
+      if (desktop) headers['X-Trio-Window'] = document.hidden ? 'hidden' : 'visible';
       if (snapshot && snapshotTag) headers['If-None-Match']=snapshotTag;
       const reply = await fetch(before?'/api/live?before='+encodeURIComponent(before):'/api/live', { headers, cache: 'no-store', signal: AbortSignal.timeout(4500) });
       if (turn!==revision) return;
@@ -1066,7 +1084,10 @@
   if (location.protocol === 'file:') setConnection('offline');
   else {
     document.addEventListener('visibilitychange',()=>{
-      if (!document.hidden) { revision++; clearTimeout(timer); poll(); }
+      if (!document.hidden) {
+        if (desktop) snapshotTag = null;
+        revision++; clearTimeout(timer); poll();
+      }
     });
     poll();
   }

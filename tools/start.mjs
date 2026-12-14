@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { skillEntry } from './health.mjs';
+import { runWindow } from './window.mjs';
 import { configureDesktop } from './desktop.mjs';
 import { dashboardDirectory } from './profile.mjs';
 import { startLive } from './live-server.mjs';
@@ -27,9 +28,11 @@ export async function chooseLaunch({ ask, print, entry, history }) {
   print('2   离线演练       临时环境，使用模拟客户端');
   print('3   本机派单       使用已登录的客户端，可能产生费用或修改文件');
   print('4   桌面宿主关联   查看、启用或关闭固定历史目录');
-  const choice = (await ask('\n选择 1 / 2 / 3 / 4，回车退出  ')).trim();
+  print('5   自动唤起       派单时打开只读 Edge 看板，或关闭自动唤起');
+  const choice = (await ask('\n选择 1 / 2 / 3 / 4 / 5，回车退出  ')).trim();
   if (!choice) return null;
   if (choice === '2') return { practice: true };
+  if (choice === '5') return { windowSettings:true };
   if (choice === '4') return { settings: true };
   if (choice !== '1' && choice !== '3') throw Error('未选择有效模式。');
   print('日志目录  ' + history);
@@ -55,6 +58,13 @@ async function main() {
   try {
     const io = { ask: (s) => rl.question(s), print: console.log };
     args = await chooseLaunch({ entry, history, ...io });
+    if (args?.windowSettings) {
+      runWindow('status');
+      io.print('启用时安装或更新本机只读看板，并启用固定目录的元数据记录。关闭后保留记录与桌面关联。');
+      const action = (await io.ask('输入 ON 启用或更新，OFF 关闭，回车退出  ')).trim();
+      if (action === 'ON' || action === 'OFF') runWindow(action === 'ON' ? 'enable' : 'disable');
+      return;
+    }
     if (args?.settings) {
       await configureDesktop(io);
       return;

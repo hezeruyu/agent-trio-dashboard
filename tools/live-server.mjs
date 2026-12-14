@@ -37,7 +37,7 @@ const MIME = new Map([
 // development file or install backup must not become a static resource.
 const uiFiles = new Set([
   'index.html', 'assets/crosspet/LICENSE.md', 'assets/stage/workroom.png',
-  'src/stage.css', 'src/glass.css', 'src/lens.css', 'src/handoff.js', 'src/stage.js', 'src/composer.js', 'src/activity.js', 'src/archive-data.js',
+  'src/stage.css', 'src/glass.css', 'src/lens.css', 'src/handoff.js', 'src/window-focus.js', 'src/stage.js', 'src/composer.js', 'src/activity.js', 'src/archive-data.js',
   'src/archive-panel.js', 'src/demo-history.js', 'src/job-tools.js',
   'src/identity.js', 'src/pet-interactions.js', 'src/pet-profiles.js', 'src/thread-data.js', 'src/workflow.js',
 ]);
@@ -186,9 +186,9 @@ function serveStatic(req, res, pathname) {
   stream.pipe(res);
 }
 
-export function buildServer(store, allowCancel = false, control = null) {
+export function buildServer(store, allowCancel = false, control = null, wake = null) {
   const server = http.createServer((req, res) => {
-    handle(store, req, res, allowCancel, control).catch(() => {
+    handle(store, req, res, allowCancel, control, wake).catch(() => {
       if (!res.headersSent) {
         sendJson(res, 500, { observedAt: new Date().toISOString(), runs: [] });
       } else {
@@ -199,7 +199,7 @@ export function buildServer(store, allowCancel = false, control = null) {
   return server;
 }
 
-async function handle(store, req, res, allowCancel, control) {
+async function handle(store, req, res, allowCancel, control, wake) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options','DENY');
     res.setHeader('Cross-Origin-Resource-Policy','same-origin');
@@ -335,7 +335,11 @@ async function handle(store, req, res, allowCancel, control) {
       const state = snapshot.runs.map(({response, error, ...rest}) => rest);
       const tag = 'W/"' + createHash('sha256').update(JSON.stringify([snapshot.dispatchRoot,snapshot.practice,snapshot.metadataOnly,snapshot.queueState,snapshot.history,before,state])).digest('hex') + '"';
       res.setHeader('ETag', tag);
-      if (req.headers['if-none-match'] === tag) {
+      if (wake && req.headers['x-trio-window'] === 'visible') {
+        const id = wake.take(snapshot.runs);
+        if (id) snapshot.wakeId = id;
+      }
+      if (!snapshot.wakeId && req.headers['if-none-match'] === tag) {
         res.writeHead(304, { 'Cache-Control': 'no-store' });
         res.end();
         return;
