@@ -7,17 +7,17 @@
   position: relative;
   -webkit-tap-highlight-color: transparent;
 }
-.app-bar button:not(.primary), body dialog button:not(.primary, [value="stop"]) { color: #0e193d; }
-#job-form :is(#load-models, #lookup-receipt, #clear-job) { color: #1d368a; }
+.app-bar button:not(.primary), body dialog button:not(.primary, [value="stop"]) { color: var(--ink); }
+#job-form :is(#load-models, #lookup-receipt, #clear-job) { color: var(--lilac); }
 body dialog :is([id$="-close"], #dismiss) {
   color: #1a2d66;
   background-color: #e4ecffbd;
   box-shadow: inset 0 1px 1px #fff;
 }
 
-.switcher-item .switcher-title, .history-entry .entry-title { color: #0e193d; }
-.switcher-item .switcher-route, .history-entry :is(.entry-top, .entry-route) { color: #1d368a; }
-.switcher-item .switcher-model, .history-entry :is(.entry-time, .entry-preview:not([data-kind="error"]), .entry-model) { color: #2f4169; }
+.switcher-item .switcher-title, .history-entry .entry-title { color: var(--ink); }
+.switcher-item .switcher-route, .history-entry :is(.entry-top, .entry-route) { color: #35353a; }
+.switcher-item .switcher-model, .history-entry :is(.entry-time, .entry-preview:not([data-kind="error"]), .entry-model) { color: var(--muted); }
 
 @media (hover: hover) {
   :is(.app-bar button:not(.primary), .switcher-item, body dialog button:not(.primary, [value="stop"])):hover:not(:disabled) {
@@ -26,10 +26,10 @@ body dialog :is([id$="-close"], #dismiss) {
     box-shadow: var(--sheen), 0 6px 16px -4px #374c962b;
   }
   .switcher-item.is-current:hover:not(:disabled) {
-    box-shadow: var(--sheen), 0 0 0 3px #5e8fff, 0 6px 16px -4px #4364e247;
+    box-shadow: var(--sheen), 0 0 0 1.5px var(--blue), 0 6px 16px -4px #4364e247;
   }
   :is(.app-bar button.primary, body dialog button.primary):hover:not(:disabled) {
-    background-image: radial-gradient(120px circle at var(--lens-x, 50%) var(--lens-y, 20%), #ffffff4a, transparent 72%), linear-gradient(145deg, #627aff, #354bf2 60%, #4142d8);
+    background-image: radial-gradient(120px circle at var(--lens-x, 50%) var(--lens-y, 20%), #ffffff4a, transparent 72%), linear-gradient(145deg, #298fff, #006df2);
     box-shadow: inset 0 1px 3px #ffffffd9, inset 0 -2px 5px #1e2fb566, 0 6px 18px -3px #314ce04a;
   }
   #stop-dialog button[value="stop"]:hover:not(:disabled) {
@@ -38,8 +38,8 @@ body dialog :is([id$="-close"], #dismiss) {
   }
   .history-entry:hover, .run-list .history-entry:hover {
     border-color: #ffffffeb;
-    background-image: var(--lens-spot), linear-gradient(155deg, #ffffffde, #f0f6ffd4);
-    box-shadow: inset 0 1px 2px #fff, 0 6px 18px -6px #314b8c24;
+    background-image: var(--lens-spot), linear-gradient(#ffffff96,#ffffffa8);
+    box-shadow: none;
   }
   .history-entry summary:hover { background: transparent; }
 }

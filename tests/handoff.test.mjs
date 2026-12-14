@@ -86,3 +86,33 @@ test('a waiting queue entry only launches on a confirmed fresh start', () => {
   assert.equal(run(queued, snap({startedAt:at(0), cancelling:true})), null);
   assert.equal(run(queued, snap()), null);
 });
+
+test('a short approach keeps hands apart and the sender centred during a split', () => {
+  const {approach, arc} = sandbox.window.trioHandoff;
+  for (const width of [320, 780, 1400]) {
+    const room = {left:0, top:0, width, height:360};
+    for (const seats of [2, 3]) {
+      const slot = width / seats;
+      const box = i => ({left:i * slot, width:slot * .91, top:54, height:218});
+      for (const [from,to] of seats === 2 ? [[0,1],[1,0]] : [[1,0],[1,2]]) {
+        const a = box(from), b = box(to);
+        const steps = approach(a,b,seats===3);
+        assert.equal(steps.send === 0, seats === 3);
+        assert.ok(steps.receive > 0 && steps.receive <= .14);
+        const frames = arc(room,a,b,false,steps);
+        const x = frames.map(frame => parseFloat(frame.transform.slice(10)));
+        assert.ok(x.every((n,i) => n > 0 && n < 100 && (!i || (n-x[i-1])*(to-from)>0)));
+        assert.ok(Math.abs(x[1]-x[0]) < Math.abs(x[16]-x[15]));
+        assert.equal(frames[0].opacity,0);
+        assert.equal(frames.at(-1).opacity,0);
+      }
+    }
+  }
+});
+
+test('a detached seat cannot produce a non-finite stride', () => {
+  const {approach} = sandbox.window.trioHandoff;
+  const step = approach({left:0,width:0}, {left:200,width:100});
+  assert.equal(step.send,0);
+  assert.equal(step.receive,0);
+});

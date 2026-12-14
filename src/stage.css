@@ -406,9 +406,7 @@ a { color: var(--lilac); }
 .actor[data-pose="reading"] .actor-body { animation: read 2s ease-in-out infinite; }
 .actor[data-pose="searching"] .actor-body { animation: think 1.65s ease-in-out infinite; }
 .actor[data-pose="writing"] .actor-body, .actor[data-pose="running"] .actor-body { animation: type .7s ease-in-out infinite; }
-.actor[data-pose="toss"] .actor-body { animation: prepare-toss .7s ease-in-out both; }
-.actor:last-child[data-pose="toss"] .actor-body { animation-name: prepare-return; }
-.actor[data-pose="cheer"] .actor-body { animation: cheer .8s cubic-bezier(.23,.62,.32,1) 2; }
+.actor[data-pose="cheer"] .actor-body { animation: cheer .7s cubic-bezier(.23,.62,.32,1); }
 .actor[data-pose="trouble"] .actor-body { animation: trouble .38s ease 2; }
 .actor-prop {
   position: absolute;
@@ -424,9 +422,9 @@ a { color: var(--lilac); }
   gap: 4px;
   min-height: 25px;
   padding: 7px 8px;
-  border: 1.5px solid #a495bf;
+  border: 1px solid #1d1d1f1a;
   border-radius: 14px 14px 14px 3px;
-  background: #fffafd;
+  background: #ffffffdf;
   box-shadow: 0 2px 7px #55407519;
   animation: prop-float 1.8s ease-in-out infinite;
 }
@@ -510,7 +508,7 @@ a { color: var(--lilac); }
   gap: 4px;
   min-height: 21px;
   padding: 6px 9px;
-  border: 1px solid #dbd6ec;
+  border: 1px solid #15171d12;
   border-radius: 999px;
   background: #fbfafeee;
   box-shadow: 0 2px 7px #55407514;
@@ -520,7 +518,7 @@ a { color: var(--lilac); }
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: #9a8cc2;
+  background: #8a8d95;
   animation: wait-dot 1.7s ease-in-out infinite;
 }
 .actor[data-waiting] .actor-prop i:nth-child(2) { animation-delay: .19s !important; }
@@ -950,8 +948,6 @@ a { color: var(--lilac); }
 @keyframes think { 0%, 100% { transform: rotate(-3deg) translateY(-2px); } 50% { transform: rotate(3deg) translateY(-7px); } }
 @keyframes read { 0%, 100% { transform: rotate(-2deg); } 48%, 64% { transform: rotate(2.2deg) scale(.99, 1.025); } }
 @keyframes type { 0%, 100% { transform: translateY(0) scale(1.018, .985); } 46% { transform: translateY(-4px) scale(.985, 1.025); } }
-@keyframes prepare-toss { 0% { transform: rotate(-6deg) scale(1.04, .95); } 48% { transform: translate(9px, -12px) rotate(7deg) scale(.96, 1.06); } 100% { transform: rotate(2deg); } }
-@keyframes prepare-return { 0% { transform: rotate(6deg) scale(1.04, .95); } 48% { transform: translate(-9px, -12px) rotate(-7deg) scale(.96, 1.06); } 100% { transform: rotate(-2deg); } }
 @keyframes cheer { 0%, 100% { transform: scale(1.01, .99); } 15% { transform: scale(1.08, .93); } 50% { transform: translateY(-18px) scale(.95, 1.06); } }
 @keyframes trouble { 30% { transform: translateX(-5px) rotate(-2deg); } 70% { transform: translateX(4px) rotate(2deg); } }
 @keyframes thought { 50% { opacity: .25; transform: translateY(-2px); } }
@@ -1321,65 +1317,109 @@ a { color: var(--lilac); }
   border:1px solid #ffffffe8;
 }
 .flight-path .carrier .envelope {
-  width:48px;
-  height:35px;
-  color:white;
-  border-radius:10px;
-  background:linear-gradient(155deg,#a1d4ff 0%,#5775fa 45%,#5f46e3);
-  box-shadow:inset 0 2px 5px #fffa, 0 0 0 4px #ffffff70,0 7px 19px #354ddb59;
+  width:31px; height:23px; border-radius:6px; color:#0874df;
+  background:linear-gradient(165deg,#fff,#e5f2ff); border:1.5px solid currentColor;
+  box-shadow:0 3px 7px #263d5524,0 0 0 2px #fffd;
 }
+.flight-path .carrier .envelope::after {
+  width:20px; height:20px; inset-block-start:-11px;
+  border-width:0 1.5px 1.5px 0; border-radius:3px;
+}
+/* The receipt is a signed sheet, distinct from the outgoing envelope. */
 .flight-path .carrier .envelope.returning {
-  background:linear-gradient(155deg,#82eff7,#0cc6ad 50%,#108b8f);
-  box-shadow:inset 0 2px 5px #fffa,0 0 0 4px #ffffff70,0 7px 19px #08a49966;
+  width:26px; height:32px; border-radius:5px; color:#098257; background:#f9fffc; overflow:visible;
 }
-.carrier .envelope::after {border-width:0 2px 2px 0;border-radius:4px}
+.flight-path .returning::before {
+  content:''; position:absolute; left:4px; top:6px; width:14px; height:2px;
+  border-radius:1px; background:#72bda3; box-shadow:0 5px #72bda3,0 10px #72bda3;
+}
+.flight-path .carrier .envelope.returning::after {
+  content:'✓'; inset:auto -6px -4px auto; width:16px; height:16px;
+  display:grid; place-items:center; transform:none; color:white; background:#098257;
+  font:700 12px/1 'Segoe UI',sans-serif; border:1px solid white; border-radius:50%;
+}
 .carrier .wake {
-  width:var(--bead);
-  aspect-ratio:1;
-  border-radius:50%;
-  background:#ffffffea;
-  box-shadow:0 0 7px #6475ffad;
+  width:var(--bead); aspect-ratio:1; border-radius:50%; background:#69a7e8;
 }
-[data-handoff="return"] .wake {box-shadow:0 0 8px #0badac}
+[data-handoff="return"] .wake {background:#55ba91}
 .actor:first-child {--toward:1}
 .actor:last-child {--toward:-1}
-.actor[data-gesture="send"] .actor-motion {animation:send-letter .68s ease-in-out}
-.actor[data-gesture="expect"] .actor-motion {animation:expect .96s ease-in-out both}
-.actor[data-gesture="catch"] .actor-motion {animation:catch .56s ease-out}
-.actor[data-gesture="catch"] .actor-aura {animation:receive-glow .64s ease-out}
-.actor[data-gesture="catch"] .nameplate {border-color:white;box-shadow:var(--sheen),0 0 23px #677fee57}
-[data-handoff="return"] .actor[data-gesture="catch"] .nameplate {box-shadow:var(--sheen),0 0 25px #27cec660}
+
+/* Two steps, a handoff, then a softer step back. Only move the figure and
+   its ground shadow. The labels and interaction menus stay in their seats. */
+.actor[data-gesture] .actor-body {animation:none}
+.actor:is([data-gesture="send"],[data-gesture="expect"]) .actor-prop,
+.actor:has(.live-speech:not([hidden])):is([data-pose="thinking"],[data-pose="ready"]) .actor-prop {visibility:hidden}
+.actor:is([data-pose="thinking"],[data-pose="ready"],[data-waiting]) .actor-prop {left:min(82%, 100% - 38px)}
+.actor:is([data-gesture="send"],[data-gesture="expect"]) .actor-motion {
+  animation:meet-partner .36s ease-in-out both;
+}
+.actor[data-gesture="send"] .actor-body {animation:pass-item .44s .22s ease-in-out both}
+.actor[data-gesture="expect"] .actor-body {animation:reach-item .36s .49s ease-out both}
+.actor:is([data-gesture="send"],[data-gesture="expect"]) .actor-shadow {
+  animation:follow-steps .36s ease-in-out both;
+}
+.actor:is([data-gesture="catch"],[data-gesture="release"]) .actor-motion {
+  animation:step-back .53s ease-in-out both;
+}
+.actor:is([data-gesture="catch"],[data-gesture="release"]) .actor-shadow {
+  animation:follow-steps .53s ease-in-out reverse both;
+}
+.actor[data-gesture="catch"] .actor-body {animation:take-item .32s ease-out both}
+.actor[data-gesture="catch"] .nameplate {animation:received .38s ease-out}
 .actor[data-gesture="catch"] .actor-motion::after {
-  position:absolute;
-  content:"";
-  top:64%;
-  left:calc(50% + 26% * var(--toward));
-  width:68px;
-  aspect-ratio:1;
-  pointer-events:none;
-  border-radius:50%;
-  border:3px solid white;
-  box-shadow:0 0 14px #ceeeff,inset 0 0 10px #ceeeff;
-  opacity:0;
-  animation:contact-ring .47s ease-out;
+  position:absolute; content:""; top:62%; left:calc(50% + 24% * var(--toward));
+  width:44px; aspect-ratio:1; pointer-events:none; border-radius:50%;
+  border:2px solid #fff; box-shadow:0 0 8px #0874df38; opacity:0;
+  animation:contact-ring .38s ease-out;
+}
+.workroom[data-handoff="return"] [data-gesture="catch"] .actor-body {
+  animation:take-item .32s ease-out, shared-cheer .56s .5s ease-in-out;
+}
+.workroom[data-handoff="return"] [data-gesture="release"] .actor-body {
+  animation:shared-cheer .56s .62s ease-in-out;
+}
+@keyframes meet-partner {
+  0% {transform:none}
+  24% {transform:translate(calc(.23 * var(--stride)),-5px) rotate(calc(2deg * var(--toward)))}
+  48% {transform:translate(calc(.5 * var(--stride)),1px)}
+  74% {transform:translate(calc(.8 * var(--stride)),-4px) rotate(calc(-1.5deg * var(--toward)))}
+  100% {transform:translateX(var(--stride))}
+}
+@keyframes follow-steps {
+  from {translate:0}
+  to {translate:var(--stride)}
+}
+@keyframes pass-item {
+  28% {transform:rotate(calc(-3deg * var(--toward))) translateY(2px)}
+  55% {transform:rotate(calc(4deg * var(--toward))) translateY(-3px)}
+}
+@keyframes reach-item {
+  to {transform:rotate(calc(3deg * var(--toward))) translateY(-2px)}
+}
+@keyframes take-item {
+  from {transform:rotate(calc(3deg * var(--toward))) translateY(-2px)}
+  40% {transform:rotate(calc(-2deg * var(--toward))) translateY(4px)}
+  to {transform:none}
+}
+@keyframes step-back {
+  0%,22% {transform:translateX(var(--stride))}
+  58% {transform:translate(calc(.52 * var(--stride)),-5px) rotate(calc(-2deg * var(--toward)))}
+  88% {transform:translateY(1px)}
+  100% {transform:none}
+}
+@keyframes received {
+  34% {box-shadow:0 0 0 2px #007aff42;translate:0 -2px}
+}
+@keyframes shared-cheer {
+  15% {transform:translateY(3px)}
+  44% {transform:translateY(-10px) rotate(calc(2deg * var(--toward)))}
+  70% {transform:translateY(2px)}
+  86% {transform:translateY(-2px)}
 }
 @keyframes contact-ring {
   from {opacity:.92;transform:translate(-50%,-50%) scale(.28)}
-  to {opacity:0;transform:translate(-50%,-50%) scale(1.65)}
-}
-@keyframes send-letter {
-  14% {transform:translateY(4px) rotate(calc(-3deg * var(--toward)))}
-  34% {transform:translateY(-5px) rotate(calc(5deg * var(--toward)))}
-  68% {transform:rotate(calc(-1.5deg * var(--toward)))}
-}
-@keyframes expect {
-  56% {transform:translateY(3px)}
-  100% {transform:translateY(-3px) rotate(calc(3deg * var(--toward)))}
-}
-@keyframes catch {
-  0% {transform:translateY(-3px) rotate(calc(3deg * var(--toward)))}
-  24% {transform:translateY(5px) rotate(calc(-3deg * var(--toward)))}
-  61% {transform:translateY(-3px) rotate(calc(1deg * var(--toward)))}
+  to {opacity:0;transform:translate(-50%,-50%) scale(1.4)}
 }
 .status[data-state="cancelled"],.status[data-state="cancelling"] {color:#405279;background:#eef4ffcc}
 .status[data-state="completed"]::before{background:var(--green)}

@@ -72,7 +72,9 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
   send.id = 'demo-send';
   const parallel = node('button', '', '模拟并行派单');
   parallel.id = 'demo-parallel';
-  actions.append(send, parallel, complete, fail, reset);
+  parallel.className = 'glass-button';
+  byId('connection').after(parallel);
+  actions.append(send, complete, fail, reset);
   byId('family').before(actions);
   const fifo = [];
   const queueState = { paused: false, pauseOnFailure: false, reason: null, revision: 0 };
@@ -226,7 +228,7 @@ function example({applySnapshot,setConnection,node,byId,workflow,clearCue,select
     const at = new Date().toISOString();
     const pair = [
       ['zcode','deepseek-v4.1-flash','核对看板里的模型标识'],
-      ['gemini','gemini-4-carbon-low','检查交接动效与两条路线'],
+      ['gemini','gemini-pro-orchestrator-neon','检查交接动效与两条路线'],
     ].map(([to, modelId, title], i) => {
       const r = {
         id:crypto.randomUUID(), from:'codex', to, modelId, modelSource:'reported', title, parallel:true,
@@ -278,7 +280,7 @@ let html = read('index.html')
     () =>
       '<style>' +
       read('src/stage.css') +
-      '.demo-controls{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}.demo-controls button{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 11px;color:var(--lilac);cursor:pointer}.demo-controls button{border-radius:22px;box-shadow:var(--sheen);background:#ffffff99}.demo-controls button:first-child{background:var(--lilac);color:white}.demo-controls button:disabled{opacity:.55}</style>'
+      '.app-bar #demo-parallel{color:var(--lilac);font-size:13px;min-height:34px;padding-inline:14px;white-space:nowrap}.app-bar #demo-parallel:disabled{opacity:.6;cursor:default}@media(min-width:831px) and (max-width:980px){.workspace .app-bar{gap:7px}.workspace .app-bar button{padding-inline:11px}}.demo-controls{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}.demo-controls button{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 11px;color:var(--lilac);cursor:pointer}.demo-controls button{border-radius:22px;box-shadow:var(--sheen);background:#ffffff99}.demo-controls button:first-child{background:var(--lilac);color:white}.demo-controls button:disabled{opacity:.55}</style>'
   )
   .replace(/<script defer src="(src\/[a-z0-9-]+\.js)"><\/script>/g, (_, name) => {
     // Follow the dashboard's script order, including future UI modules.

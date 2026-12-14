@@ -1,24 +1,24 @@
 .ensemble-links {
   display: flex; align-items: center; justify-content: center; gap: 6px;
-  width: calc(100% - 36px); max-width: 540px; height: 40px; margin: 10px auto 0; flex: none; padding: 4px;
+  width: calc(100% - 36px); max-width: 540px; height: 40px; margin: 14px auto 4px; flex: none; padding: 4px;
   box-sizing: border-box; border-radius: 24px;
-  background: linear-gradient(180deg, rgba(246, 249, 255, .94), rgba(235, 241, 252, .86));
+  background: rgba(255,255,255,.54);
   border: 1px solid rgba(255, 255, 255, .9);
-  box-shadow: 0 4px 14px rgba(68, 87, 201, .08), inset 0 1px 0 #fff;
+  box-shadow: 0 4px 14px rgba(29,29,31,.055), inset 0 1px 0 #fff;
 }
 .ensemble-links[hidden], .ensemble-links [hidden] { display: none !important; }
 .ensemble-links .branch {
   flex: 1 1 0; min-width: 0; height: 100%; padding: 0 12px;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border: 1px solid transparent; border-radius: 20px; background: transparent;
-  color: #34405e; font: 500 12.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #35353b; font: 500 12.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   cursor: pointer; transition: background-color .16s ease, color .16s ease, box-shadow .16s ease;
 }
 .ensemble-links .branch:hover { background: rgba(255, 255, 255, .68); color: #1e2948; }
-.ensemble-links .branch:focus-visible { outline: 2px solid #4457c9; outline-offset: 1px; }
+.ensemble-links .branch:focus-visible { outline: 2px solid var(--lilac); outline-offset: 1px; }
 .ensemble-links .branch[aria-pressed="true"] {
-  background: linear-gradient(180deg, #fff, #f2f5ff); color: #4457c9;
-  border-color: rgba(68, 87, 201, .26);
+  background: linear-gradient(180deg, #fff, #fafbfd); color: var(--lilac);
+  border-color: rgba(20,30,50,.07);
   box-shadow: 0 2px 6px rgba(68, 87, 201, .15), inset 0 1px 0 #fff;
 }
 .ensemble-links .route, .ensemble-links .phase {
@@ -27,10 +27,10 @@
 .ensemble-links .route { flex: 0 1 auto; min-width: 0; font: inherit; font-weight: 600; margin: 0; color: inherit; }
 .ensemble-links .phase {
   flex: 0 1 auto; min-width: 0; padding: 2px 6px; border-radius: 999px;
-  font-size: 11px; color: #5b698c; background: rgba(68, 87, 201, .08);
+  font-size: 11px; color: var(--muted); background: rgba(29,29,31,.055);
 }
 .ensemble-links .branch[aria-pressed="true"] .phase {
-  color: #fff; background: #4457c9;
+  color: #fff; background: var(--lilac);
 }
 @media (prefers-reduced-motion: reduce) {
   .ensemble-links .branch { transition: none; }
@@ -58,7 +58,7 @@ html[data-view="mini"] .cast .actor .nameplate strong { font-size:12px }
 
 /* The optical layers never own a click or replace the live DOM. */
 #optics { width:44px; padding:0 }
-#optics[aria-pressed=true] { background-color:#ffffffc9; color:#354ee1 }
+#optics[aria-pressed=true] { background-color:#ffffffc9; color:var(--lilac) }
 html[data-view="mini"] #optics { display:none }
 html body .workspace .refracting {
   background:transparent; border-color:transparent; box-shadow:none;
@@ -68,7 +68,7 @@ html body .workspace .refracting {
 .refracting > :not(.lg-tick,.lg-cover,.lg-host,.pet-options) { position:relative; z-index:3 }
 .app-bar.refracting::after { display:none }
 .refracting .pet-options { z-index:4 }
-.refracting > .lg-host, .refracting > .lg-cover { pointer-events:none; --lg-shadow-o:.16; --lg-underlay:.34 }
+.refracting > .lg-host, .refracting > .lg-cover { pointer-events:none; --lg-shadow-o:.10; --lg-underlay:.46 }
 .refracting > .lens-layer { position:absolute; inset:-1px; pointer-events:none }
 .nameplate.refracting > .lg-host { --lg-shadow-o:.11 }
 .stage:has(.refracting) { backdrop-filter:none }

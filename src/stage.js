@@ -747,7 +747,11 @@
     if (phase.kind === 'return') companion?.arrived();
     const target = phase.kind === 'return' ? phase.run.from : phase.run.to;
     const actor = actors.get(target);
-    if (actor && phase.flight) actor.shell.dataset.gesture = 'catch';
+    if (actor && phase.flight) {
+      actor.shell.dataset.gesture = 'catch';
+      const source = phase.kind === 'return' ? phase.run.to : phase.run.from;
+      actors.get(source).shell.dataset.gesture = 'release';
+    }
     if (phase.peer && phase.secondFlight) actors.get(phase.peer.to).shell.dataset.gesture = 'catch';
     renderScene();
     // A slow paint must not shorten the reaction or erase it before landing.
@@ -779,20 +783,25 @@
     const destination = to.shell.querySelector('.actor-motion').getBoundingClientRect();
     if (!room.width || !room.height) return deliver(phase);
     const direction = destination.left > origin.left ? 1 : -1;
-    from.shell.style.setProperty('--toward', direction);
-    to.shell.style.setProperty('--toward', -direction);
-    from.shell.dataset.gesture = 'send';
-    to.shell.dataset.gesture = 'expect';
-    const frames = window.trioHandoff.arc(room, origin, destination, isReturn);
+    const prepare = (actor, gesture, toward, step) => {
+      actor.shell.style.setProperty('--toward', toward);
+      actor.shell.style.setProperty('--stride', toward * step * 100 + '%');
+      actor.shell.dataset.gesture = gesture;
+    };
+    const {approach, arc, launch} = window.trioHandoff;
+    const steps = approach(origin, destination, Boolean(phase.peer));
+    prepare(from, 'send', direction, steps.send);
+    prepare(to, 'expect', -direction, steps.receive);
+    const frames = arc(room, origin, destination, isReturn, steps);
     if (phase.peer) {
       const peer = actors.get(phase.peer.to);
       const dest = peer.shell.querySelector('.actor-motion').getBoundingClientRect();
-      peer.shell.dataset.gesture = 'expect';
-      peer.shell.style.setProperty('--toward', dest.left > origin.left ? -1 : 1);
-      const path = window.trioHandoff.arc(room, origin, dest, false);
-      phase.secondFlight = window.trioHandoff.launch(elements.flight, path, false, () => {});
+      const opposite = approach(origin, dest, true);
+      prepare(peer, 'expect', dest.left > origin.left ? -1 : 1, opposite.receive);
+      const path = arc(room, origin, dest, false, opposite);
+      phase.secondFlight = launch(elements.flight, path, false, () => {});
     }
-    phase.flight = window.trioHandoff.launch(elements.flight, frames, isReturn, () => deliver(phase));
+    phase.flight = launch(elements.flight, frames, isReturn, () => deliver(phase));
   }
 
   function startCue(kind, run, peer = null) {

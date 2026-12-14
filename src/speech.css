@@ -1,7 +1,7 @@
 .actor > .live-speech {
-  --c: #4338ca;
+  --c: var(--lilac);
   --bg: rgba(255, 255, 255, 0.86);
-  --bd: rgba(99, 102, 241, 0.24);
+  --bd: rgba(24, 32, 47, 0.08);
   position: absolute;
   top: 0;
   left: 50%;
