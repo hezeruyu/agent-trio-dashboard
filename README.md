@@ -2,6 +2,14 @@
 
 看板显示 Codex、ZCode 和 Antigravity 之间的双向派单与续接。舞台在交接时只显示当前参与者，空闲时三位一起待机。已回报、失败和中断的任务可在历史记录展开。三方《一息之间》示例随项目提供，双击 `index.html` 可离线查看。
 
+**快速获取**　[下载 Dashboard 主分支 ZIP](https://github.com/hezeruyu/agent-trio-dashboard/archive/refs/heads/main.zip) · [单独安装 agent-trio Skill](https://github.com/hezeruyu/agent-trio) · [查看交接舞台设计](DESIGN-STAGE.md)
+
+## 许可范围
+
+- **本项目的原创程序代码**采用 [MIT 许可证](LICENSE)，包括看板逻辑、本机服务、Windows 宿主和安装工具。
+- **CrossPet 角色插图、角色设定、选用的台词及其衍生内容**另按 [CC BY-NC-SA 4.0](assets/crosspet/LICENSE.md) 许可，不在代码的 MIT 授权范围内。使用这些素材须保留署名、仅作非商业用途并以相同方式共享。商用代码时应移除或替换这些素材，或向权利人另行取得许可。
+- **Nordify CSS Liquid Glass** 保留上游 MIT 许可和署名，见 [脚本](src/nordify-glass.js) 与 [样式](src/nordify-glass.css)。
+
 ## Windows 首次安装
 
 1. 准备 Windows x64 和 [Node.js 24 或更新版本（x64）](https://nodejs.org/)。从 GitHub 克隆本仓库，或下载 ZIP **完整解压**到可写目录。准备继续开发时建议用 Git。

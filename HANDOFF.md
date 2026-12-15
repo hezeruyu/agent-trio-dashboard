@@ -1,8 +1,8 @@
 # 换机验收与开发交接 · 2026-12-14
 
-## 第一次在家里运行
+## 首次在新电脑运行
 
-准备 Windows x64、Node.js 24+ x64、Git for Windows。使用有权访问私有看板仓库的 GitHub 账号，在可写的开发目录打开 PowerShell。
+准备 Windows x64、Node.js 24+ x64、Git for Windows。在可写的开发目录打开 PowerShell。克隆公开源码无需登录 GitHub。
 
 ```powershell
 git clone https://github.com/hezeruyu/agent-trio-dashboard.git
@@ -31,7 +31,7 @@ node tools/window.mjs status
 ## 本机配置和开发约定
 
 - Codex 用 GPT-6.3 Astra / high。Antigravity 新任务用 `gemini-pro-orchestrator-neon`，省略 `--reasoning`，不自动换 Carbon。
-- ZCode 的个人选择是青瓷，日常用 DeepSeek V4.1 Flash / high，前端用 MiniMax-M4 / max，复杂执行用 Kimi K3.1 Pro / max。新电脑默认沿用本机启用顺序。需要固定默认项时按 [Skill 的个人路由说明](https://github.com/hezeruyu/agent-trio#个人路由) 设置本机供应商和模型。保留本机账号、登录和配置，不把个人目录、日志、截图、历史或凭据提交到 Git。
+- ZCode 默认沿用本机启用顺序。需要固定默认项时按 [Skill 的个人路由说明](https://github.com/hezeruyu/agent-trio#个人路由) 设置本机供应商和模型。保留本机账号、登录和配置，不把个人目录、日志、截图、历史或凭据提交到 Git。
 - 本次交付时两个仓库的 `main` 和 `codex/windows-studio` 分别对齐。继续开发建议先在各自仓库执行 `git status -sb` 和 `git pull --ff-only`，再从最新 main 建 `codex/...` 分支。若此前通过 ZIP 安装，继续开发请在新的父目录用 Git 克隆两个仓库。
 - 改 Skill 后在其仓库用 `node tools/setup.mjs quick` 同步三端。遇到本机改动先核对，避免覆盖。改看板后从托盘退出，再用 `Open-Dashboard.cmd` 更新。联合安装器只接受校验通过的配套源码，开发中的两个仓库可以分别安装。
 - 发布新配套版本时先推公开 Skill，检查 `tools/paired-skill.mjs` 覆盖所有安装及执行依赖，再从看板目录用 `node tools/paired-skill.mjs ../agent-trio` 获取指纹。同时更新该文件的 `revision` 和 `expected` 及本文下载链接。不要为通过安装而跳过校验。
