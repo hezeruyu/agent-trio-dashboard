@@ -1,0 +1,115 @@
+/* A manual invitation is a local, short game. No changes to the working stage. */
+#island[data-playing="true"] .island-surface {
+  --tint:#ffe08a63;
+}
+#island[data-mode="idle"][data-playing="true"] .island-surface {width:172px}
+html:not([data-view="mini"]) #pet-rail #star-dismiss,
+html[data-view="mini"] #pet-rail:has(#star-dismiss:not([hidden])) #pet-state {display:none}
+html[data-view="mini"] #pet-rail #star-dismiss {
+  width:auto; padding:0 7px; margin-right:auto; font-size:11px; white-space:nowrap;
+  border-radius:13px; background:#fff4d5c9; color:#754308;
+}
+#island[data-playing="true"] .island-light {
+  width:16px; height:16px; margin-left:-3px; border-radius:0;
+  background:linear-gradient(160deg,#ffd358 20%,#ed9024 85%);
+  clip-path:polygon(50% 0,66% 32%,100% 38%,76% 63%,81% 98%,50% 81%,19% 98%,24% 63%,0 38%,34% 32%);
+  animation:none; box-shadow:none;
+}
+#island[data-playing="true"] #island-invite {
+  width:30px; gap:0; border-radius:50%; position:relative;
+  background:#fff9; color:#536277;
+}
+#island[data-playing="true"] #island-invite:hover {background:#dce8f7}
+#island[data-playing="true"] #island-invite > * {display:none}
+#island[data-playing="true"] #island-invite::before,
+#island[data-playing="true"] #island-invite::after {
+  content:""; position:absolute; width:13px; height:1.7px; border-radius:2px;
+  background:currentColor; transform:rotate(45deg);
+}
+#island[data-playing="true"] #island-invite::after {transform:rotate(-45deg)}
+.star-canvas {
+  position:absolute; inset:0; width:100%; height:100%; z-index:5;
+  pointer-events:none; user-select:none;
+}
+.workroom[data-idle] .actor[data-star] {
+  --lift:clamp(10px,2cqw,24px);
+  --aura:#9abfee4a;
+}
+.workroom[data-idle] .actor[data-star] .actor-body {
+  animation:none; cursor:pointer; touch-action:none;
+}
+.workroom[data-idle] .actor[data-star] .pose {transition:opacity .085s linear}
+.workroom[data-idle] .actor[data-star] .actor-motion {
+  rotate:calc(var(--look) * 3.6deg);
+  translate:calc(var(--look) * 1.8%) 0;
+  transition:rotate .28s var(--snap),translate .3s var(--snap);
+  transform-origin:50% 100%;
+}
+.actor[data-star] .actor-prop {display:none}
+.actor[data-star] .actor-aura {
+  transition:opacity .22s;
+  background:radial-gradient(ellipse closest-side,#ffef9d88, #ffdc6d44 74%,transparent);
+  opacity:0;
+}
+.actor[data-star] .nameplate {transition:box-shadow .2s ease, border-color .2s ease}
+.actor[data-star] .actor-shadow {animation:none;opacity:.64}
+.actor:is([data-star="catch"],[data-star="hold"],[data-star="cheer"]) .actor-aura {opacity:1}
+.actor:is([data-star="catch"],[data-star="hold"],[data-star="cheer"]) .nameplate {
+  box-shadow:0 0 0 1.5px #efba5680,0 6px 22px #e6982233;
+}
+.actor:is([data-star="catch"],[data-star="hold"],[data-star="cheer"]) .nameplate em {
+  color:#945919; font-weight:600;
+}
+.actor[data-star]:is(:hover,[data-picked]) .nameplate {
+  box-shadow:0 0 0 1.5px #74acfa92,0 5px 22px #3082ff27;
+}
+.workroom[data-idle] .actor[data-star][data-saying] .pet-speech {
+  animation:call-star .27s var(--snap);
+  top:var(--call-top); font-weight:600;
+}
+.actor[data-star] .pet-speech::after {
+  content:"";position:absolute;bottom:-5px;left:calc(50% - 5px);width:10px;height:10px;
+  background:#fff;transform:rotate(45deg);border-radius:0 0 2px 0;
+}
+html[data-view="mini"] .workroom[data-idle] .actor[data-star] {--lift:7px}
+.workroom[data-idle] .actor[data-star="ready"] .actor-motion {animation:star-ready .38s ease-out both}
+.workroom[data-idle] .actor[data-star="reach"] .actor-motion {animation:star-reach .32s ease-out both}
+.workroom[data-idle] .actor[data-star="catch"] .actor-motion {animation:star-catch .42s ease-out both}
+.workroom[data-idle] .actor[data-star="throw"] .actor-motion {animation:star-throw .55s ease-in-out both}
+.workroom[data-idle] .actor[data-star="hold"] .actor-motion {animation:star-hold 1.32s ease-in-out infinite}
+.workroom[data-idle] .actor[data-star="windup"] .actor-motion {animation:star-windup .18s ease-out both}
+.workroom[data-idle] .actor[data-star="cheer"] .actor-motion {animation:star-cheer 1s ease-in-out both}
+.workroom[data-idle] .actor[data-star="watch"]:is(:hover,[data-picked]) .actor-motion {translate:0 -4%}
+.actor:is([data-star="reach"],[data-star="throw"],[data-star="cheer"]) .actor-shadow {animation:star-shadow .44s ease-in-out}
+@keyframes call-star {from{opacity:0;transform:translate(-50%,6px) scale(.86)}}
+@keyframes star-ready {
+  0% { transform:none }
+  35% { transform:translateY(calc(var(--lift)*-.42)) }
+  90%,100% { transform:scale(1.025,.964) }
+}
+@keyframes star-reach {
+  from { transform:scale(1.025,.964) }
+  52% { transform:translateY(calc(-1 * var(--lift))) }
+  to { transform:translateY(calc(-.22 * var(--lift))) }
+}
+@keyframes star-catch {
+  from { transform:translateY(calc(-.22 * var(--lift))) }
+  23% { transform:scale(1.045,.934) }
+  60% { transform:translateY(calc(var(--lift)*-.42)) }
+  to { transform:none }
+}
+@keyframes star-throw {
+  0%,100% { transform:none }
+  26% { transform:translateY(calc(-1 * var(--lift))) rotate(calc(var(--look)*4deg)) }
+  66% { transform:scale(1.03,.97) }
+}
+@keyframes star-hold {50%{transform:translateY(calc(var(--lift)*-.28))}}
+@keyframes star-windup {60%{transform:rotate(calc(var(--look)*-4deg)) scale(1.035,.94)}}
+@keyframes star-cheer {
+  0%,100% { transform:none }
+  12% { transform:scale(1.04,.93) }
+  38% { transform:translateY(calc(-1.7 * var(--lift))) rotate(-3deg) }
+  60% { transform:scale(1.035,.965) }
+  78% { transform:translateY(calc(-.45 * var(--lift))) rotate(2deg) }
+}
+@keyframes star-shadow {45% {opacity:.22;transform:scaleX(.72)}}

@@ -174,8 +174,12 @@
       const limit = displayed.timeoutSeconds;
       const hint = waiting ? '等待启动' : displayed.activity?.kind === 'unknown' ? '启动至今' : '已执行';
       const policy = limits(displayed);
-      const line = hint + ' ' + elapsed(ms) + (policy ? ' · ' + policy : '');
-      text(byId('run-elapsed'), line);
+      const stamp = Number.isFinite(ms) ? elapsed(ms) : '';
+      const line = hint + (stamp ? ' ' + stamp : '') + (policy ? ' · ' + policy : '');
+      text(byId('island-elapsed'),stamp);
+      const detail=byId('run-elapsed');
+      text(detail,(!waiting && displayed.activity?.kind!=='unknown') ? policy : hint+(policy ? ' · '+policy : ''));
+      detail.title=line;
       const notice = quietNotice(displayed);
       const hintBox = byId('quiet-notice');
       hintBox.hidden = !notice;

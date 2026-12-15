@@ -5,6 +5,26 @@ import vm from 'node:vm';
 
 const source=name=>readFileSync(new URL('../src/'+name+'.js',import.meta.url),'utf8');
 
+test('mini background and title bar move the window, controls and pets keep their own gestures',()=>{
+  const els={},messages=[],window={scrollTo(){}};
+  const document={documentElement:{dataset:{}},getElementById:id=>els[id]??={insertBefore(){}}};
+  vm.runInNewContext(source('companion'),{window,document});
+  window.trioCompanion.mount({postMessage:msg=>messages.push(msg),addEventListener(){}},()=>{});
+  const down=(id,control=false,button=0)=>{
+    let prevented=false;
+    els[id].onmousedown({button,target:{closest:s=>s==='button' && control},preventDefault(){prevented=true;}});
+    return prevented;
+  };
+  assert.equal(down('workroom'),true);
+  assert.equal(down('workroom',true),false);
+  assert.equal(down('workroom',false,2),false);
+  assert.equal(down('pet-rail',true),false);
+  els['pet-full'].onclick();
+  assert.equal(down('workroom'),false);
+  assert.equal(down('pet-rail'),true);
+  assert.deepEqual(messages,['mini','ready','drag','full','drag']);
+});
+
 test('idle mini has no hint, active task remains accessible, only view changes reset seats',()=>{
   const els=new Map();
   const get=id=>{
@@ -40,7 +60,11 @@ test('seat reset clears drag, edge pin and pointer capture while interactions re
     releasePointerCapture(){this.id=null;}
   };
   speech.style.setProperty=style.setProperty;
-  const shell={dataset:{},style,getBoundingClientRect:()=>({left:120,right:240,top:10,bottom:190}),
+  const shell={dataset:{},style,getBoundingClientRect(){
+    // Browser bounds already include the translation from the last move.
+    const [x,y]=(style.translate??'0px 0px').split(' ').map(parseFloat);
+    return {left:120+x,right:240+x,top:10+y,bottom:190+y};
+  },
     querySelector:k=>k==='.actor-body'?body:k==='.pet-speech'?speech:{setAttribute(){},addEventListener(){}}};
   const window={addEventListener(){}},document={addEventListener(){},getElementById:()=>({hidden:true})};
   vm.runInNewContext(source('pet-interactions'),{window,document,performance,setTimeout:()=>1,clearTimeout});
@@ -48,6 +72,14 @@ test('seat reset clears drag, edge pin and pointer capture while interactions re
     character:'GPT',profile:{lines:{pat:['hi']}},company:{interrupt(){},notice(){}},draw(){}});
   pet.setIdle(true);
   const down={button:0,pointerId:1,isPrimary:true,clientX:180,clientY:90};
+  listeners.pointerdown(down);
+  listeners.pointermove({...down,clientX:196,clientY:65});
+  assert.equal(style.translate,'16px -10px');
+  assert.equal(speech.style['--seat-offset'],'-16px 10px');
+  listeners.pointermove({...down,clientY:129});
+  assert.equal(style.translate,'0px 10px');
+  listeners.pointerup(down);
+  pet.resetSeat();
   listeners.pointerdown(down);
   listeners.pointermove({...down,clientX:6});
   listeners.pointerup(down);

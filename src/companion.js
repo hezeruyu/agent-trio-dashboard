@@ -16,6 +16,7 @@
     const root = document.documentElement;
     const byId = id => document.getElementById(id);
     const rail = byId('pet-rail'), strip = byId('pet-strip');
+    const room = byId('workroom');
     const post = msg => bridge.postMessage(msg);
     let state = {view:'mini',auto:true,busy:false};
     let lastTask, fold;
@@ -31,11 +32,15 @@
     };
     rail.hidden = false;
     rail.insertBefore(byId('history-toggle'), byId('pet-pin'));
-    rail.onmousedown = event => {
+    function dragWindow(event) {
       if (!event.target.closest('button') && event.button === 0) {
         event.preventDefault();
         post('drag');
       }
+    }
+    rail.onmousedown = dragWindow;
+    room.onmousedown = event => {
+      if (state.view === 'mini') dragWindow(event);
     };
     rail.oncontextmenu = event => { event.preventDefault(); post('menu'); };
     byId('pet-menu-open').onclick = () => post('menu');

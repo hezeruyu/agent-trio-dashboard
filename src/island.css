@@ -1,0 +1,136 @@
+/* One light glass control, with the task sheet out of normal flow. */
+#island {
+  position:relative; z-index:8; flex:none; width:min(510px, calc(100% - 40px));
+  margin:clamp(16px,3dvh,28px) auto 0; color:var(--ink);
+  --accent:#0768cc; --tint:#7cbbff35;
+}
+#island[data-mode="idle"] { margin-top:clamp(26px,5dvh,46px) }
+.island-surface {
+  margin:auto; width:100%; border-radius:34px;
+  background:radial-gradient(ellipse 76px 64px at 32px 50%,var(--tint),transparent),
+    linear-gradient(158deg,#ffffffbd,#ffffff72 61%,#eef5ff91);
+  border:1px solid #ffffffdc;
+  box-shadow:inset 0 1px 1px #fff, inset 0 -1px 2px #86a1b820,
+    0 0 0 .5px #45648d1c,0 2px 4px #3452700a,0 7px 18px -6px #35547722;
+  backdrop-filter:blur(22px) saturate(145%);
+}
+#island[data-mode="idle"] .island-surface {width:140px;max-width:100%;--tint:#7fe3ce26}
+#island-idle, #task-bar { display:flex;align-items:center; gap:11px; width:100%; }
+#island-idle {height:42px; padding:0 7px 0 17px; white-space:nowrap; font-size:13px; font-weight:560}
+#island-elapsed {font-variant-numeric:tabular-nums; letter-spacing:.2px}
+.island-light {width:7px;height:7px;border-radius:50%;background:#19ac77;box-shadow:0 0 0 4px #25b88213,0 0 7px #19ac7730}
+#island-invite {
+  margin-left:auto; padding:0;display:flex;justify-content:center;align-items:center;cursor:pointer;overflow:hidden;
+  border-radius:50%;width:30px;height:30px;color:#3265ab;
+  border:1px solid #ffffffd9;background:#dcecff91;box-shadow:inset 0 1px #fffa,0 1px 3px #1521350d;
+}
+#island-invite .ui-icon {width:16px;height:16px}
+#island-invite span {max-width:0;overflow:hidden;white-space:nowrap;font:500 12px/1.5 var(--body-font)}
+#island-idle:has(#island-invite[hidden]) {padding-right:16px; justify-content:center}
+#island[data-mode="idle"]:has(#island-invite[hidden]) .island-surface {width:106px}
+@media(hover:hover) {
+  #island[data-mode="idle"]:not([data-playing="true"]) .island-surface:has(#island-invite[aria-disabled="false"]:is(:hover,:focus-visible)) {width:202px}
+  #island-invite[aria-disabled="false"]:is(:hover,:focus-visible) {width:92px;border-radius:16px;gap:5px}
+  #island-invite[aria-disabled="false"]:is(:hover,:focus-visible) span {max-width:56px}
+}
+#island-invite:hover {background:#dcecff}
+#island-invite[aria-disabled="true"] {color:#75879e;cursor:default}
+#task-bar {
+  min-height:64px; text-align:left; padding:9px 17px; color:inherit;
+  background:transparent; border:none; border-radius:inherit; font:inherit; cursor:pointer;
+}
+#task-bar:hover {background:#ffffff3b}
+#task-bar:focus-visible,#island-invite:focus-visible {outline:2px solid #70bdff; outline-offset:2px}
+.island-copy {flex:1;min-width:0}
+#task-title {display:block;font:600 15px/1.45 var(--body-font)}
+#task-title,#task-route {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.island-sub {display:flex;gap:7px;align-items:center; font-size:12px;line-height:1.5;color:#5f6c7c}
+#task-status {color:var(--accent);flex:none}
+#island-elapsed {font-size:14px;color:#384658}
+#island-count {border-radius:10px;padding:2px 7px;background:#3977b611;color:#3a556e;font-size:12px;white-space:nowrap}
+#island[data-mode="return"],#island[data-mode="completed"] {--accent:#077d53;--tint:#62e9a737}
+#island[data-mode="trouble"] {--accent:#b73028;--tint:#ff998f3d}
+#island[data-mode="waiting"],#island[data-mode="cancelled"] {--accent:#945119;--tint:#ffc35838}
+.island-signal {display:flex;gap:2px;align-items:center;justify-content:center;color:var(--accent);width:30px;flex:none}
+.island-signal .ui-icon {width:23px;height:23px;stroke-width:2}
+.island-signal i,#island[data-mode="working"] .island-signal .ui-icon {display:none}
+#island[data-mode="working"] .island-signal i {display:block;width:3px;border-radius:4px;height:9px;background:currentColor}
+#island[data-mode="working"] .island-signal i:nth-child(even) {height:16px;animation-delay:-.3s}
+#island[data-mode="working"] .island-signal i:nth-child(3) {height:22px;animation-delay:-.5s}
+#island[data-mode="working"] .island-signal i:nth-child(4) {animation-delay:-.7s}
+.island-caret {width:16px;height:16px;color:#5c697a}
+#task-bar[aria-expanded="true"] .island-caret {rotate:180deg}
+#island-panel {
+  position:absolute; top:calc(100% + 8px); width:100%; padding:16px;
+  max-height:min(346px,55dvh);overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  color:var(--ink);border:var(--rim);border-radius:23px;
+  background:#f9fbffed;backdrop-filter:blur(32px) saturate(145%);
+  box-shadow:var(--sheen),0 16px 44px -10px #162c5333,0 1px 4px #22314714;
+  font-size:14px;overflow-wrap:anywhere;
+}
+#island-model {font-size:12px;color:var(--muted);margin-top:3px}
+#island-panel .switch-dock:has(.active-switcher:not([hidden])) {margin:10px 0 0}
+#island-panel .active-picker {display:none}
+#island-panel .switch-dock:has(.switcher-item:nth-child(5)) .active-picker {display:flex; width:max-content; margin:0 4px 5px auto; border-radius:16px}
+#island-panel .active-switcher {display:grid;grid-template-columns:minmax(0,1fr);padding:4px;gap:6px;overflow:visible}
+#island-panel .switcher-item {width:100%;min-width:0;border-radius:14px;padding:8px 12px;box-shadow:none;background-color:#fff9}
+#island-panel .switcher-item.is-current {border-color:#2982f477;background-color:#e9f3ff}
+#island-panel .switcher-item:focus-visible {outline-offset:0}
+#island-panel .switcher-item:hover {translate:none;background-color:#fff}
+#island-panel .switcher-meta {flex-wrap:wrap}
+/* The time is already in the capsule. Retain policy and silence alerts. */
+#island:not([hidden]) ~ .task-footer #run-clock {flex:0 1 auto}
+#island:not([hidden]) ~ .task-footer #run-clock > .ui-icon,
+#island:not([hidden]) ~ .task-footer #run-clock::before {display:none}
+#island:not([hidden]) ~ .task-footer #run-clock {padding-left:0}
+#island:not([hidden]) ~ .task-footer #run-elapsed {font-size:12px;color:var(--muted)}
+#island:not([hidden]) ~ .task-footer .clock-lines:has(#run-elapsed:empty):has(#quiet-notice[hidden]) {display:none}
+html:not([data-view="mini"]) #island[data-mode="idle"]:not([hidden]) ~ .workroom[data-idle="true"] .cast {padding-top:clamp(16px,620px - 95dvh,96px)}
+html[data-view="mini"] #island {display:none}
+html[data-view="stage"] #island {margin-top:12px}
+html[data-view="stage"] #task-bar {min-height:54px;padding-block:5px}
+html[data-view="stage"] #island-panel {max-height: min(315px,61dvh)}
+@media (max-height:740px) {
+  #island {margin-top:14px}
+  #island[data-mode="idle"] {margin-top:22px}
+}
+@container (max-width:520px) {
+  #island {width:calc(100% - 20px)}
+  #task-bar {gap:6px;padding-inline:11px}
+  #task-title {font-size:14px}
+  .island-signal {width:22px}
+  #island-elapsed {font-size:12px}
+  #island-count {padding-inline:4px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .island-surface {transition:width .42s var(--snap), box-shadow .3s}
+  .actor[data-saying] .pet-speech {animation:trio-line .24s var(--snap)}
+  @keyframes trio-line {from{opacity:0;transform:translate(-50%,5px) scale(.96)}}
+  .island-caret {transition:rotate .28s var(--snap)}
+  #island-invite {transition:width .35s var(--snap),background .2s}
+  #island-invite span {transition:max-width .35s var(--snap)}
+  #island-invite .ui-icon {transition:rotate .32s var(--snap)}
+  #island-invite:hover .ui-icon {rotate:20deg}
+  .island-light {animation:island-light 3s ease-in-out infinite}
+  .island-signal i {animation:island-wave 1.2s ease-in-out infinite alternate}
+  #island-panel:not([hidden]) {transform-origin:50% top;animation:island-open .28s var(--snap)}
+  @keyframes island-light {50%{box-shadow:0 0 0 5px #19ac771e,0 0 9px #19ac7740}}
+  @keyframes island-wave {from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+  @keyframes island-open {from{transform:translateY(-6px) scale(.965);opacity:0}}
+}
+@media (prefers-reduced-transparency:reduce) {
+  #island-panel {background:var(--paper)}
+  .island-surface {background:var(--paper)}
+}
+
+/* Dialogue uses the same frost as the rail, separate from live activity. */
+.actor[data-saying] .pet-speech {
+  border:1px solid #ffffffdb; border-radius:16px; color:#324053;
+  background:#ffffffcf; box-shadow:var(--sheen),0 4px 13px #28375414,0 0 0 .5px #31507315;
+}
+html:not([data-view="mini"]) .actor[data-saying] .pet-speech {
+  padding:7px 13px; font:500 14px/1.45 var(--body-font); backdrop-filter:blur(14px);
+}
+@media(prefers-reduced-motion:reduce) {
+  #island-invite {display:none}
+}

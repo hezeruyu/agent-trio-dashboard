@@ -48,17 +48,17 @@ test('a pat gets one delayed glance, respects cooldown, and never wakes a restin
   tick(8000);cast[1].pet.busy=true;director.notice('gemini');tick(500);
   assert.equal(poses(),'- - -');
 });
-test('an invitation respects manual actions, visibility and reduced motion',()=>{
+test('an ambient scene respects manual actions, visibility and reduced motion',()=>{
   const {director,tick,poses,cast,document,motion}=stage();
-  cast[0].pet.busy=true; director.invite();tick(6600);
+  cast[0].pet.busy=true; director.ambient();tick(6600);
   assert.equal(poses(),'- - -');
-  cast[0].pet.busy=false;director.invite();tick(2500);
+  cast[0].pet.busy=false;director.ambient();tick(2500);
   assert.equal(poses(),'reading listening -');
   document.hidden=true;document.change();tick(180000);
   assert.equal(poses(),'- - -');
-  document.hidden=false;document.change();director.invite();tick(3200);
-  director.invite();tick(9700);assert.equal(poses(),'sleeping sleeping sleeping');
-  motion.matches=true;motion.change();director.invite();tick(100000);
+  document.hidden=false;document.change();director.ambient();tick(3200);
+  director.ambient();tick(9700);assert.equal(poses(),'sleeping sleeping sleeping');
+  motion.matches=true;motion.change();director.ambient();tick(100000);
   assert.equal(poses(),'- - -');
   assert.equal(director.allowSolo(),false);
 });

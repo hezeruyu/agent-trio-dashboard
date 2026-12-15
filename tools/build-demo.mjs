@@ -285,7 +285,7 @@ const policy =
 let html = read('index.html')
   .replaceAll('src="assets/agent-trio.svg"', 'src="data:image/svg+xml;base64,'+Buffer.from(read('assets/agent-trio.svg')).toString('base64')+'"')
   .replace('<head>', () => '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">')
-  .replace(/<link rel="stylesheet" href="(src\/(?:glass|lens|companion|nordify-glass|ensemble|speech|office)\.css)">/g, (_, file) => '<style>' + read(file) + '</style>')
+  .replace(/<link rel="stylesheet" href="(src\/(?:glass|lens|companion|nordify-glass|ensemble|speech|office|island|star-pass)\.css)">/g, (_, file) => '<style>' + read(file) + '</style>')
   .replace('<title>', '<title>离线模拟 · ')
   .replace(
     '<link rel="stylesheet" href="src/stage.css">',

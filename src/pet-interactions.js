@@ -50,6 +50,7 @@
     let lastTouched = Date.now();
     let responseTimer;
     let idleTimer;
+    let sayTimer;
     let gesture;
     let together = false;
     let napping = false;
@@ -61,8 +62,10 @@
     button.setAttribute('aria-controls', 'pet-menu');
     function clearReaction() {
       clearTimeout(responseTimer);
+      clearTimeout(sayTimer);
       speech.hidden = true;
       delete shell.dataset.reaction;
+      delete shell.dataset.saying;
     }
 
     function position(x, y) {
@@ -98,6 +101,8 @@
 
     function react(name, line = '', duration = 1900) {
       clearTimeout(responseTimer);
+      clearTimeout(sayTimer);
+      delete shell.dataset.saying;
       if (idle) draw(name, sleeping ? '睡着了' : '待机');
       shell.dataset.reaction = name;
       speech.textContent = line || pick(profile.lines[name]);
@@ -109,7 +114,27 @@
       }, duration);
     }
 
+    // A scene line only borrows the idle caption; it never touches the live
+    // bubble and retires itself on one short timer.
+    function hush() {
+      clearTimeout(sayTimer);
+      if (!shell.dataset.saying) return;
+      delete shell.dataset.saying;
+      speech.hidden = true;
+    }
+
+    function whisper(line) {
+      if (!line || shell.dataset.reaction) return false;
+      hush();
+      speech.textContent = line;
+      speech.hidden = false;
+      shell.dataset.saying = '1';
+      sayTimer = setTimeout(hush, 2200);
+      return true;
+    }
+
     function touch() {
+      hush();
       company.interrupt();
       lastTouched = Date.now();
     }
@@ -159,7 +184,7 @@
       if (menuOwner === owner && !menu.hidden) return closeMenu(true);
       closeMenu();
       touch();
-      const invite = company.canInvite();
+      const invite = company.canPlay(agent);
       menuOwner = owner;
       button.setAttribute('aria-expanded', 'true');
       const actions = [
@@ -168,7 +193,7 @@
         ['打个招呼', () => { if (sleeping) wake(); else react(greetPose()); }],
       ];
       if (idle) {
-        if (invite) actions.push(['叫上伙伴', company.invite]);
+        if (invite) actions.push(['叫上伙伴', () => company.invite(agent)]);
         actions.push([sleeping ? '叫醒她' : '让她休息', toggleSleep]);
         if (edge) actions.push(['回到舞台', () => { unpin(); scheduleIdle(); }]);
       }
@@ -194,7 +219,7 @@
       showMenu(event.clientX, event.clientY);
     });
     body.addEventListener('click', (event) => {
-      if (!swallowClick || !event.detail) pat();
+      if ((!swallowClick || !event.detail) && !company.pass?.(agent)) pat();
       swallowClick = false;
     });
 
@@ -300,6 +325,12 @@
         napping = name === 'sleeping';
         draw(name, label);
       },
+      // A restrained neighbourly line, shown in the idle caption only.
+      say(line) {
+        if (!idle || gesture || menuOwner) return false;
+        return whisper(line);
+      },
+      hush,
       leave() {
         if (!together) return;
         together = false;

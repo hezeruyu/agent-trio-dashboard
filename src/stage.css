@@ -40,7 +40,7 @@ a { color: var(--lilac); }
   margin-inline: auto;
   padding: 0 clamp(16px, 3.6vw, 56px) 24px;
 }
-.app-bar, .section-heading, .task-bar, .task-footer {
+.app-bar, .section-heading, .task-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -280,10 +280,7 @@ a { color: var(--lilac); }
   background: var(--paper);
   box-shadow: 0 3px 6px #34336203, 0 14px 36px -12px #40368418;
 }
-.task-bar { min-height: 85px; padding: 13px clamp(14px, 2.7vw, 27px); border-bottom: 1px solid var(--line); }
-.task-info { min-width: 0; }
 .route { color: var(--lilac); font-size: 12px; font-weight: 750; }
-.task-info h2 { margin-top: 2px; font-size: clamp(16px, 2vw, 22px); overflow-wrap: anywhere; }
 .task-footer {
   min-height: 48px;
   padding: 10px clamp(14px, 2.7vw, 27px);
@@ -1035,8 +1032,10 @@ a { color: var(--lilac); }
   }
 }
 
-#family { margin-top: 18px; }
-#family-title { font-size: 15px; margin: 0 0 8px 3px; }
+#family { margin: 10px 0; }
+#family-title { font-size: 13px; margin: 0 0 8px 3px; cursor:pointer; color:var(--muted) }
+#family .family-row {grid-template-columns:minmax(0,1fr) auto; gap:3px 6px; padding:8px 10px}
+#family .family-task {grid-row:2;grid-column:1/-1}
 #family-list { display: grid; gap: 5px; }
 .family-row {
   display: grid;

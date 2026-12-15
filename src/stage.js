@@ -72,7 +72,8 @@
   let pickerKey = '';
   let historyKey = null;
   const actors = new Map();
-  const company = window.trioCompany.mount(actors, motionPreference);
+  const company = window.trioCompany.mount(actors, motionPreference, window.trioStarPass.start);
+  const island = window.trioIsland.mount({byId, text, company, motion:motionPreference, active});
   const office = window.trioOffice.mount(actors, motionPreference, elements.flight);
   // One measurement per hovered control and surface, even during fast mouse moves.
   let highlightFrame, pointer;
@@ -101,6 +102,7 @@
   const archivePane = byId('archive-pane');
   // Drag offsets belong to the current layout, never to the next set of seats.
   function resetSeats() {
+    if (company.inRound()) company.interrupt();
     for (const {pet} of actors.values()) pet.resetSeat?.();
   }
   historyToggle.onclick = () => {
@@ -108,6 +110,7 @@
     const collapsing = !archivePane.hidden;
     archivePane.hidden = collapsing;
     historyToggle.setAttribute('aria-expanded', String(!collapsing));
+    historyToggle.title = collapsing ? '展开历史记录' : '收起历史记录';
     if (!collapsing && matchMedia('(max-width: 830px)').matches)
       archivePane.scrollIntoView({block: 'start', behavior: motionPreference.matches ? 'instant' : 'smooth'});
   };
@@ -115,7 +118,7 @@
   function updateIdleNotice() {
     const idle = elements.workroom.dataset.idle === 'true';
     const live = elements.connection.dataset.mode === 'live';
-    elements.quiet.hidden = !idle || live;
+    elements.quiet.hidden = !idle || live || elements.connection.dataset.mode === 'demo';
     const badge = companion ? byId('pet-state') : elements.connection;
     const hint = idle && live ? '暂无派单。点击角色摸头，右键查看更多互动。' : '';
     if (badge.title !== hint) badge.title = hint;
@@ -532,6 +535,16 @@
   let expiry;
 
   const links = byId('ensemble-links');
+  const originNode = node('span','route-origin');
+  const lanes = [0,1].map(() => {
+    const wire=node('span','route-wire');
+    wire.setAttribute('aria-hidden','true');
+    const button=node('button','branch');
+    button.type='button';
+    button.append(node('span','route'), node('span','phase'));
+    return {wire,button};
+  });
+  links.append(originNode,...lanes.flatMap(({wire,button})=>[wire,button]));
   let ensemble = null;
 
   function showLinks(runs, focus) {
@@ -539,23 +552,22 @@
     elements.workroom.dataset.ensemble = ensemble?.kind ?? '';
     if (!ensemble) return;
     const chain = ensemble.kind === 'chain';
+    links.dataset.layout=ensemble.kind;
+    text(originNode,agents[runs[0].from].name);
     links.setAttribute('aria-label', chain ? '嵌套调用' : '同一客户端的并行派单');
     runs.forEach((item, i) => {
-      let button = links.children[i];
-      if (!button) {
-        button = node('button', 'branch');
-        button.type = 'button';
-        button.append(node('span','route'), node('span','phase'));
-        links.append(button);
-      }
+      const {button,wire}=lanes[i];
       const route = routeLabel(item.from, item.to);
       const inFlight = cue && !cue.landed && (cue.run.id === item.id || cue.peer?.id === item.id);
       const state = inFlight && cue.kind === 'return' ? '回报中'
         : inFlight && cue.kind === 'dispatch' ? '派单中'
         : active(item) ? activityFor(item).label : stateLabel(item);
-      text(button.firstChild, route);
+      text(button.firstChild, agents[item.to].name);
       const notice = !inFlight && window.trioActivity.quietNotice(item);
       text(button.lastChild, notice?.text ?? state);
+      button.setAttribute('aria-label',route+' · '+(notice?.text ?? state));
+      wire.dataset.flow=inFlight ? cue.kind : '';
+      wire.classList.toggle('selected',item.id===focus?.id);
       button.lastChild.dataset.level = notice?.level ?? '';
       button.title = item.title + ' · ' + identify(item).detail;
       button.setAttribute('aria-pressed', String(item.id === focus.id));
@@ -671,7 +683,11 @@
     }
     // Offline demonstrations have no polling clock to expire old activity.
     if (Number.isFinite(nextExpiry)) expiry = setTimeout(renderScene, Math.max(1, nextExpiry - Date.now()));
-    if (!run) return company.setIdle(true);
+    if (!run) {
+      company.setIdle(true);
+      island.render(null);
+      return;
+    }
 
     const returning = phase?.kind === 'return';
     const status = cancelling && active(run) ? '正在取消'
@@ -686,7 +702,9 @@
     text(statusElement, status);
     companion?.update(run,status,byId('task-route').textContent,phase?.kind === 'dispatch');
     if (desktop) document.title = windowTitle + ' · ' + status;
-    text(byId('task-model'), identify(run).detail);
+    const modelDetail=identify(run).detail;
+    text(byId('task-model'),modelDetail);
+    island.render(run,phase,cancelling,rows,modelDetail);
 
     const sender = actors.get(run.from);
     const worker = actors.get(run.to);
@@ -1169,6 +1187,7 @@
     if(snapshot?.history?.next) goTo([...pages,snapshot.history.next]);
   };
   function pauseLive(mode,message) {
+    if (company.inRound()) company.interrupt();
     // Keep the open form and its request ID. Prior snapshots must never
     // authorize new actions while reconnection is pending.
     if (snapshot) offlineHistory=snapshot.runs.filter(r=>!active(r));

@@ -64,10 +64,47 @@ html[data-view="mini"] #pet-mini,
 html[data-view="full"] :is(#pet-full,#pet-pin,.pet-strip),
 html[data-view]:not([data-view="full"]) #history-toggle { display:none }
 html[data-view] .pet-rail button { cursor:pointer; min-height:0 }
-html[data-view="full"] .pet-rail { height:48px; padding-inline:18px; gap:12px; position:sticky; top:6px; z-index:10 }
+html[data-view="full"] .pet-rail { height:52px; padding-inline:16px 9px; gap:6px; position:sticky; top:12px; z-index:10 }
 html[data-view="full"] .pet-rail strong { font-size:18px }
-html[data-view="full"] .pet-rail button { width:32px;height:32px }
-html[data-view="full"] .pet-rail #history-toggle { display:inline-flex; width:auto }
+html[data-view="full"] #pet-state { margin-inline-start:5px }
+html[data-view="full"] #pet-rail button {
+  flex:none; width:34px; height:34px; border-radius:11px;
+  box-shadow:none; backdrop-filter:none;
+}
+html[data-view="full"] #pet-rail button:hover { translate:none }
+html[data-view="full"] #pet-rail .ui-icon { width:18px; height:18px }
+html[data-view="full"] #pet-rail :is([aria-pressed="true"],[aria-expanded="true"]) {
+  color:var(--lilac); background:#ffffffa8; border-color:#ffffffd9;
+  box-shadow:var(--sheen),var(--control-shadow);
+}
+/* The toolbar takes its natural row. The stage and history share the rest,
+   including when the task footer or the switcher changes height. */
+@media (min-width:831px) {
+  html[data-view="full"] .workspace {
+    --frame-gap:12px; padding:var(--frame-gap); min-height:100dvh;
+    display:flex; flex-direction:column;
+  }
+  html[data-view="full"] .dashboard { --gap:var(--frame-gap); flex:1 0 auto; align-items:stretch }
+  html[data-view="full"] .live { display:flex; flex-direction:column }
+  html[data-view="full"] .stage { flex:1 0 auto }
+  html[data-view="full"] .workroom { height:auto; flex:1 0 280px }
+  /* Center the seats, leaving headroom for bubbles even with history hidden. */
+  html[data-view="full"] .workroom[data-idle="true"] .cast {
+    height:min(100%, 32cqw + 196px, 526px); padding-block:76px 28px;
+  }
+  html[data-view="full"] .workroom[data-idle="false"] .cast { height:min(100%, 40cqw + 212px, 574px) }
+  html[data-view="full"] .archive { height:auto; contain:size }
+  html[data-view="full"] .archive .section-heading { padding:16px 16px 8px }
+  html[data-view="full"] .archive-paper { flex:1; padding-bottom:16px }
+  html[data-view="full"] #archive-pane .filters > * { height:36px; padding-block:0 }
+}
+@media (min-width:831px) and (max-height:740px) {
+  html[data-view="full"] .workroom { flex-basis:240px }
+  html[data-view="full"] .task-footer { margin:0 12px 12px }
+}
+@container (min-width:540px) {
+  html[data-view="full"] .task-footer:has(#stop-task[hidden]) { display:flex; flex-wrap:nowrap }
+}
 html[data-view]:not([data-view="full"]) body { overflow:hidden }
 html[data-view]:not([data-view="full"]) .workspace {
   height:100dvh;
@@ -76,7 +113,7 @@ html[data-view]:not([data-view="full"]) .workspace {
   gap:6px;
 }
 html[data-view]:not([data-view="full"]) :is(.archive,.connection-warning,.quiet),
-html[data-view]:not([data-view="full"]) .live > :not(.stage,.switch-dock) { display:none }
+html[data-view]:not([data-view="full"]) .live > :not(.stage) { display:none }
 html[data-view]:not([data-view="full"]) :is(.dashboard,.live,.stage) {
   display:flex;
   flex-direction:column;
@@ -100,7 +137,7 @@ html[data-view="mini"] .stage {
   overflow:visible;
 }
 html[data-view="mini"] .stage::after,
-html[data-view="mini"] :is(.task-bar,.task-footer,.switch-dock,.actor .nameplate span,.actor-prop) { display:none }
+html[data-view="mini"] :is(.task-footer,.actor .nameplate span,.actor-prop) { display:none }
 html[data-view="mini"] .actor-motion { inset:0 0 24px }
 html[data-view="mini"] .cast { padding:0 1% 0 }
 html[data-view="mini"] .actor { height:100%; --body-width:100% }
@@ -110,15 +147,9 @@ html[data-view="mini"] .nameplate strong { font-size:12px; letter-spacing:0 }
 html[data-view="mini"] .pet-options { width:19px; height:20px; right:2px; font-size:13px }
 html[data-view="mini"] .pet-strip { height:32px; flex:none; cursor:pointer; margin:0 12px }
 html[data-view="mini"] .pet-strip:hover { background-color:#ffffff90 }
-html[data-view="stage"] .task-bar { padding:12px 22px 0 }
-html[data-view="stage"] .task-info h2 { font-size:22px; max-height:2.7em; overflow:hidden }
 html[data-view="stage"] .task-footer { padding:6px 14px; margin:0 12px 12px; min-height:54px }
 html[data-view="stage"] .actor-motion { bottom:59px }
 html[data-view="stage"] .actor .nameplate { min-width:186px; padding-block:6px }
-html[data-view="stage"] .switch-dock { margin-top:0 }
-html[data-view="stage"] .active-picker { display:none }
-html[data-view="stage"] .active-switcher { padding-bottom:4px; padding-top:7px }
-html[data-view="stage"] .switcher-item { padding-block:6px }
 @media (prefers-reduced-motion:no-preference) {
   html[data-view="stage"] .stage { animation:reveal-stage .32s cubic-bezier(.2,.8,.2,1) }
   html[data-view="full"] .dashboard {animation:expand-dashboard .34s var(--snap)}
@@ -140,8 +171,11 @@ html[data-view="mini"][data-clear] :is(.daylight,.actor-aura,.actor-shadow) { di
 html[data-view="mini"][data-clear] :is(.actor-body img,.nameplate,.pet-rail,.pet-strip) { filter:none; box-shadow:none }
 html[data-view="mini"][data-clear] .actor-body { cursor:pointer }
 /* Reserve a separate row for up to three simultaneous interaction captions. */
-html[data-view="mini"] .workroom[data-idle="true"] .cast { padding:0 1% }
-html[data-view="mini"] .workroom[data-idle="true"] .actor-motion { top:46px }
+/* Keep the caption row outside the draggable seat. A full-height seat
+   leaves no vertical travel when clamped to the workroom. */
+html[data-view="mini"] .workroom { cursor:move; --caption-space:46px }
+html[data-view="mini"] .workroom[data-idle="true"] .cast { padding:var(--caption-space) 1% 8px }
+html[data-view="mini"] .workroom[data-idle="true"] .pet-speech { top:calc(3px - var(--caption-space)) }
 html[data-view="mini"] .workroom[data-idle="true"] .actor-motion {--step:4px}
 html[data-view="mini"] .workroom[data-idle="true"] .actor[data-lean="1"] .actor-motion {--step:3px}
 html[data-view="mini"] .actor:is([data-pose="pat"],[data-pose="cheer"]) .actor-body { animation:mini-pat .62s ease-in-out }

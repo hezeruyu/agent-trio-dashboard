@@ -45,7 +45,9 @@ test('dispatch records only allowlisted counters and sanitized model', async t =
   const { dir, store } = fixture(t);
   const fake = join(dir, 'mock.mjs');
   writeFileSync(fake, 'console.log(JSON.stringify({ok:true,response:"OK",durationMs:123,permissionMode:"plan",usage:{inputTokens:0,outputTokens:45,debug:"PRIVATE"}}))');
+  // Pin the mock route so a test launched inside ZCode cannot inherit a self-call.
   const result = spawnSync(process.execPath, [resolve(import.meta.dirname, '../tools/dispatch.mjs'), '--title', 'test',
+    '--from', 'codex', '--target', 'zcode',
     '--model', 'sk-fakevalue1234567', '--prompt-stdin'], { input: 'PRIVATE', encoding: 'utf8',
     env: { ...process.env, AGENT_TRIO_ENTRY: fake, AGENT_TRIO_DASHBOARD_DIR: dir } });
   assert.equal(result.status, 0, result.stderr);

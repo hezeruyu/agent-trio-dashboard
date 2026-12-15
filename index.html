@@ -13,10 +13,13 @@
   <link rel="stylesheet" href="src/ensemble.css">
   <link rel="stylesheet" href="src/speech.css">
   <link rel="stylesheet" href="src/office.css">
+  <link rel="stylesheet" href="src/island.css">
+  <link rel="stylesheet" href="src/star-pass.css">
   <script defer src="src/demo-history.js"></script>
   <script defer src="src/pet-profiles.js"></script>
   <script defer src="src/pet-interactions.js"></script>
   <script defer src="src/company.js"></script>
+  <script defer src="src/star-pass.js"></script>
   <script defer src="src/workflow.js"></script>
   <script defer src="src/job-tools.js"></script>
   <script defer src="src/archive-data.js"></script>
@@ -32,6 +35,7 @@
   <script defer src="src/ensemble.js"></script>
   <script defer src="src/nordify-glass.js"></script>
   <script defer src="src/speech.js"></script>
+  <script defer src="src/island.js"></script>
   <script defer src="src/stage.js"></script>
   <script defer src="src/material.js"></script>
 </head>
@@ -40,6 +44,7 @@
   <div class="workspace">
     <div id="pet-rail" class="pet-rail" hidden>
       <img class="trio-mark" src="assets/agent-trio.svg" alt="" draggable="false"><strong>Agent Trio</strong><span id="pet-state">待机</span>
+      <button id="star-dismiss" type="button" title="结束传星星 · Esc" aria-label="结束传星星" hidden></button>
       <button type="button" id="pet-pin" title="悬浮窗置顶" aria-label="悬浮窗置顶" aria-pressed="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3l7 7-4 1-4 5-1 4-8-8 4-1 5-4zM8 16l-5 5"/></svg></button>
       <button type="button" id="pet-mini" title="收起为迷你窗" aria-label="收起为迷你窗"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v6H3m18 6h-6v6M4 4l5 5m6 6 5 5"/></svg></button>
       <button type="button" id="pet-full" title="打开完整看板" aria-label="打开完整看板"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 18h6v-6M3 3l7 7m4 4 7 7"/></svg></button>
@@ -51,7 +56,7 @@
       <span class="connection" id="connection" data-mode="connecting">正在连接</span>
       <button class="glass-button" type="button" id="preview-replies" aria-label="气泡显示回复原文" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V7a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-5 4Z M8 9h9m-9 4h5"/></svg></button>
       <button hidden class="glass-button" type="button" id="optics" aria-label="玻璃折射" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2Q4 11 4 15a8 8 0 0 0 16 0Q20 11 12 2Z M8 15q0 3 3 3"/></svg></button>
-      <button class="glass-button" type="button" id="history-toggle" aria-controls="archive-pane" aria-expanded="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v5l3 2"/></svg>历史记录</button>
+      <button class="glass-button" type="button" id="history-toggle" title="收起历史记录" aria-label="历史记录" aria-controls="archive-pane" aria-expanded="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v5l3 2"/></svg></button>
       <button hidden type="button" id="compose" class="primary">＋ 新建派单</button>
     </header>
 
@@ -64,12 +69,40 @@
       <section class="live" aria-labelledby="live-heading">
         <h1 id="live-heading" class="visually-hidden">交接现场</h1>
         <div class="stage">
-          <header class="task-bar" id="task-bar" hidden>
-            <div class="task-info">
-              <p class="route" id="task-route"></p>
-              <h2 id="task-title"></h2>
+          <header id="island" hidden>
+            <div class="island-surface">
+              <div id="island-idle" hidden>
+                <i class="island-light" aria-hidden="true"></i>
+                <span id="island-label">全员待机</span>
+                <button type="button" id="island-invite" title="叫上伙伴" aria-label="叫上伙伴"><span>叫上伙伴</span>
+                  <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8Z M19 2v6m-3-3h6M19 17v4m-2-2h4"/></svg>
+                </button>
+              </div>
+              <button type="button" id="task-bar" aria-expanded="false" aria-controls="island-panel" hidden>
+                <span class="island-signal" aria-hidden="true">
+                  <i></i><i></i><i></i><i></i><i></i>
+                  <svg class="ui-icon" viewBox="0 0 24 24"><path id="island-symbol"/></svg>
+                </span>
+                <span class="island-copy">
+                  <strong id="task-title"></strong>
+                  <span class="island-sub"><span id="task-route"></span><span id="task-status"></span></span>
+                </span>
+                <span id="island-elapsed"></span>
+                <span id="island-count" hidden></span>
+                <svg class="ui-icon island-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
             </div>
-            <span class="status" id="task-status"></span>
+            <div id="island-panel" role="region" aria-label="当前任务详情" hidden>
+              <strong id="island-title"></strong>
+              <div id="island-model"></div>
+              <div class="switch-dock">
+                <label class="active-picker" id="active-picker" hidden>
+                  <span id="active-summary" aria-hidden="true"></span>
+                  <select id="active-run" aria-label="切换进行中的任务"></select>
+                </label>
+                <div class="active-switcher" id="active-switcher" role="toolbar" aria-label="切换活跃派单" hidden></div>
+              </div>
+            </div>
           </header>
 
           <div id="ensemble-links" class="ensemble-links" role="group" aria-label="切换协作任务" hidden></div>
@@ -91,13 +124,6 @@
           <p id="stop-notice" role="status" hidden></p>
           <p id="announcement" class="visually-hidden" role="status"></p>
         </div>
-        <div class="switch-dock">
-          <label class="active-picker" id="active-picker" hidden>
-            <span id="active-summary" aria-hidden="true"></span>
-            <select id="active-run" aria-label="切换进行中的任务"></select>
-          </label>
-          <div class="active-switcher" id="active-switcher" role="toolbar" aria-label="切换活跃派单" hidden></div>
-        </div>
 
         <section id="relay" hidden aria-labelledby="relay-heading">
           <div class="relay-heading"><h2 id="relay-heading"></h2><button type="button" id="relay-action"></button></div>
@@ -113,10 +139,6 @@
           </div>
           <p id="queue-notice" role="status" hidden></p>
           <div id="queue-list"></div>
-        </section>
-        <section id="family" aria-labelledby="family-title" hidden>
-          <h2 id="family-title">当前调用链</h2>
-          <div id="family-list"></div>
         </section>
       </section>
 
@@ -148,6 +170,10 @@
             <span id="page-status" aria-live="polite"></span>
             <button type="button" id="older">下一页</button>
           </nav>
+          <details id="family" hidden>
+            <summary id="family-title">当前调用链</summary>
+            <div id="family-list"></div>
+          </details>
           <ol class="run-list" id="run-history"></ol>
           <p class="history-empty" id="history-empty">完成和中断的派单会留在这里。</p>
           <details class="history-entry demo-entry">

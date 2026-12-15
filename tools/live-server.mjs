@@ -37,10 +37,11 @@ const MIME = new Map([
 // Only the shipped UI is public. An accidentally misplaced journal, config,
 // development file or install backup must not become a static resource.
 const uiFiles = new Set([
+  'src/star-pass.css', 'src/star-pass.js',
   'index.html', 'assets/agent-trio.svg', 'assets/crosspet/LICENSE.md', 'assets/stage/workroom.png',
   'src/stage.css', 'src/glass.css', 'src/lens.css', 'src/handoff.js', 'src/companion.js', 'src/companion.css', 'src/window-focus.js', 'src/stage.js', 'src/composer.js', 'src/activity.js', 'src/archive-data.js',
   'src/archive-panel.js', 'src/demo-history.js', 'src/job-tools.js',
-  'src/speech.js', 'src/speech.css', 'src/office.js', 'src/office.css',
+  'src/speech.js', 'src/speech.css', 'src/office.js', 'src/office.css', 'src/island.js', 'src/island.css',
   'src/ensemble.js', 'src/ensemble.css', 'src/nordify-glass.css', 'src/nordify-glass.js', 'src/material.js',
   'src/identity.js', 'src/pet-interactions.js', 'src/pet-profiles.js', 'src/company.js', 'src/thread-data.js', 'src/workflow.js',
 ]);

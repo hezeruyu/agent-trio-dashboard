@@ -239,8 +239,11 @@ sealed class Companion : Form {
             case "hide": Hide(); break;
             case "menu": menu.Show(Cursor.Position); break;
             case "drag":
+                // WM_NCLBUTTONDOWN expects screen coordinates, including negative
+                // coordinates on monitors to the left or above the primary screen.
+                Point mouse = Cursor.Position;
                 ReleaseCapture();
-                SendMessage(Handle,0x00A1,new IntPtr(2),IntPtr.Zero);
+                SendMessage(Handle,0x00A1,new IntPtr(2),new IntPtr((mouse.Y << 16) | (mouse.X & 0xffff)));
                 break;
             case "ready":
                 ready = true;

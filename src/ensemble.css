@@ -1,40 +1,57 @@
 .ensemble-links {
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  width: calc(100% - 36px); max-width: 540px; height: 40px; margin: 14px auto 4px; flex: none; padding: 4px;
-  box-sizing: border-box; border-radius: 24px;
-  background: rgba(255,255,255,.54);
-  border: 1px solid rgba(255, 255, 255, .9);
-  box-shadow: 0 4px 14px rgba(29,29,31,.055), inset 0 1px 0 #fff;
+  display:grid; align-items:center; flex:none; margin:16px auto 0;
+  width:min(510px,calc(100% - 40px)); grid-template-columns:1fr .46fr 1fr .46fr 1fr;
 }
-.ensemble-links[hidden], .ensemble-links [hidden] { display: none !important; }
+.ensemble-links > * {grid-row:1}
+.route-origin,.ensemble-links .branch {
+  display:flex;align-items:center;justify-content:center;min-width:0;
+  font:600 13px/1.35 var(--body-font);color:var(--muted);
+}
+.route-origin {grid-column:1;border-radius:18px;padding:8px 3px;background:#2634410a}
 .ensemble-links .branch {
-  flex: 1 1 0; min-width: 0; height: 100%; padding: 0 12px;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  border: 1px solid transparent; border-radius: 20px; background: transparent;
-  color: #35353b; font: 500 12.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  cursor: pointer; transition: background-color .16s ease, color .16s ease, box-shadow .16s ease;
+  grid-column:3; flex-direction:column; gap:2px; padding:5px; min-height:46px;
+  border:1px solid #fff9; border-radius:16px; cursor:pointer;
+  background:#ffffff70; color:var(--ink);
+  transition:background .2s,box-shadow .2s;
 }
-.ensemble-links .branch:hover { background: rgba(255, 255, 255, .68); color: #1e2948; }
-.ensemble-links .branch:focus-visible { outline: 2px solid var(--lilac); outline-offset: 1px; }
-.ensemble-links .branch[aria-pressed="true"] {
-  background: linear-gradient(180deg, #fff, #fafbfd); color: var(--lilac);
-  border-color: rgba(20,30,50,.07);
-  box-shadow: 0 2px 6px rgba(68, 87, 201, .15), inset 0 1px 0 #fff;
+.ensemble-links .branch:last-child {grid-column:5}
+.ensemble-links[data-layout="parallel"] .route-origin {grid-column:3}
+.ensemble-links[data-layout="parallel"] .branch:not(:last-child) {grid-column:1}
+.ensemble-links .branch:is(:hover,[aria-pressed="true"]) {
+  background:#fff;box-shadow:inset 0 0 0 1px #64a4fc4d,0 4px 12px #294e8e12;
 }
-.ensemble-links .route, .ensemble-links .phase {
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.ensemble-links .branch[aria-pressed="true"] .route {color:var(--lilac)}
+.ensemble-links .branch:disabled {cursor:default}
+.ensemble-links :is(.route,.phase) {overflow:hidden;max-width:100%;white-space:nowrap;text-overflow:ellipsis}
+.ensemble-links .route {font:inherit;margin:0;color:inherit}
+.ensemble-links .phase {font:500 11px/1.35 var(--body-font);color:var(--muted);border-radius:8px;padding:0 5px}
+.route-wire {
+  grid-column:2; position:relative; color:#a6b3c5; background:currentColor;
+  height:1px; margin-inline:5px;
 }
-.ensemble-links .route { flex: 0 1 auto; min-width: 0; font: inherit; font-weight: 600; margin: 0; color: inherit; }
-.ensemble-links .phase {
-  flex: 0 1 auto; min-width: 0; padding: 2px 6px; border-radius: 999px;
-  font-size: 11px; color: var(--muted); background: rgba(29,29,31,.055);
+.route-wire:nth-child(4) {grid-column:4}
+.route-wire.selected {color:#3884dc}
+.route-wire::after {
+  content:"";position:absolute;right:0;top:-2.5px;width:6px;height:6px;
+  border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);
 }
-.ensemble-links .branch[aria-pressed="true"] .phase {
-  color: #fff; background: var(--lilac);
+.ensemble-links[data-layout="parallel"] .route-wire:nth-child(2) {transform:scaleX(-1)}
+.route-wire[data-flow="return"] {color:#168665;scale:-1 1}
+@media(prefers-reduced-motion:no-preference) {
+  .route-wire:is([data-flow="dispatch"],[data-flow="return"])::before {
+    content:"";position:absolute;top:-2px;border-radius:50%;width:5px;height:5px;
+    background:currentColor;box-shadow:0 0 6px currentColor; animation:trio-relay .7s ease-in-out both;
+  }
+  @keyframes trio-relay {from{left:0}to{left:calc(100% - 5px)}}
 }
-@media (prefers-reduced-motion: reduce) {
-  .ensemble-links .branch { transition: none; }
+@media(prefers-reduced-motion:reduce) {
+  .ensemble-links .branch {transition:none}
 }
+@container(max-width:520px) {
+  .ensemble-links {width:calc(100% - 20px);grid-template-columns:1fr .26fr 1fr .26fr 1fr}
+  .ensemble-links .branch,.route-origin {font-size:11px}
+}
+html[data-view="stage"] .ensemble-links {margin-top:8px}
 
 /* Keep room for three independent characters without shrinking the idle pair. */
 .workroom[data-ensemble]:not([data-ensemble=""]) .link-signal { visibility:hidden }
@@ -42,16 +59,12 @@
 .cast:has(.actor:nth-child(3)) .actor { width:32%; --body-width:min(96%,288px) }
 .cast:has(.actor:nth-child(3)) .actor .nameplate { min-width:min(194px,100%); padding-inline:12px 28px }
 .cast:has(.actor:nth-child(3)) .nameplate span { white-space:nowrap; font-size:12px; max-width:100%; text-overflow:ellipsis; overflow:hidden }
-html[data-view="stage"] .live:has(.ensemble-links:not([hidden])):has(.switcher-item:nth-child(2):last-child) .switch-dock,
 html[data-view="mini"] .ensemble-links { display:none }
 @container (width < 640px) {
   .cast:has(.actor:nth-child(3)) .actor .nameplate { padding-inline:5px 22px }
   .cast:has(.actor:nth-child(3)) .nameplate strong { font-size:14px }
   .cast:has(.actor:nth-child(3)) .nameplate span { font-size:11px }
   .ensemble-links .branch { padding-inline:3px }
-}
-@container (width < 450px) {
-  .ensemble-links .phase { display:none }
 }
 html[data-view="mini"] .cast:has(.actor:nth-child(3)) .actor .nameplate { min-width:0; padding-inline:8px 22px }
 html[data-view="mini"] .cast .actor .nameplate strong { font-size:12px }

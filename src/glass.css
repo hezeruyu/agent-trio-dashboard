@@ -44,6 +44,7 @@
   border:1px solid #1520350d;box-shadow:var(--sheen),var(--control-shadow);background-color:#ffffff91;cursor:pointer;
 }
 .app-bar button {min-height:42px;padding-inline:18px;font-size:14px}
+.app-bar #history-toggle {width:44px;padding:0}
 .primary,.primary:hover {color:white;background:linear-gradient(#1585ff,#006df2);box-shadow:inset 0 1px 0 #ffffff38,0 3px 8px #006de526}
 .dashboard {--gap:clamp(14px,1.3vw,22px);display:grid;grid-template-columns:minmax(0,2.09fr) minmax(335px,1fr);gap:var(--gap);padding-top:var(--gap)}
 .dashboard:has(.archive[hidden]){grid-template-columns:minmax(0,1fr)}
@@ -51,10 +52,6 @@
 .stage,.archive{border-radius:clamp(22px,2vw,32px);overflow:hidden}
 .stage{position:relative;background:linear-gradient(155deg,#ffffff65,#f5f7fa80 58%,#ffffff3d);display:flex;flex-direction:column}
 .app-bar::after,.stage::after,.archive::after{content:"";position:absolute;inset:1px;pointer-events:none;border-radius:inherit;z-index:6}
-.task-bar{min-height:0;padding:clamp(18px,2vw,33px) clamp(20px,2.6vw,42px) 0;border:0}
-.task-info h2 {font-size:clamp(20px,2.1vw,32px);line-height:1.35;letter-spacing:-.4px;margin-top:4px}
-.task-bar .route{font:650 clamp(14px,1.12vw,18px)/1.4 'Segoe UI',var(--body-font);color:var(--lilac)}
-.task-bar .status{font-size:14px;padding:9px 15px;box-shadow:var(--sheen);border:1px solid #ffffff80}
 .status[data-state=running]{background:var(--green-wash);color:var(--green)}
 .workroom,.workroom[data-idle="true"]{background:none;min-height:0;height:clamp(300px,min(58cqw,100dvh - 422px),590px)}
 .workroom[data-idle="true"]{height:clamp(400px,min(81cqw,100dvh - 149px),790px)}
@@ -94,16 +91,12 @@
 #trace-live{color:var(--lilac)}
 #stop-task:hover{color:#94243f;background:#ffe9f2}
 #stop-notice{padding:0 28px 14px}
-.switch-dock{position:relative}
-.switch-dock:has(.active-switcher:not([hidden])){margin-top:14px}
 .active-switcher{gap:10px;padding:5px 4px 10px}
 .switcher-item{flex:1 0 clamp(202px,23cqw,300px);min-width:0;border-radius:21px;padding:12px 15px;gap:5px;box-shadow:var(--sheen),0 4px 10px #1b222b12;background-color:#ffffff33}
 .switcher-item.is-current{border-color:#fff;background-color:#ffffff8c;box-shadow:var(--sheen),0 0 0 1.5px var(--blue),0 3px 8px #20262c13}
 .switcher-title{font-size:14px}
 .switcher-route{font-weight:600;color:var(--muted)}
 .switcher-state[data-state=running]{background:var(--green-wash)}
-.switch-dock .active-picker{display:none}
-.switch-dock:has(.switcher-item:nth-child(4)) .active-picker{display:flex;width:max-content;margin:0 4px 4px auto;border-radius:32px}
 
 .archive{position:relative;height:clamp(550px,calc(100dvh - 112px),980px);display:flex;flex-direction:column}
 .archive .section-heading{padding:20px 22px 8px;min-height:58px;margin:0}
@@ -163,7 +156,6 @@ body dialog[id] :is(input,select,textarea,button){border-radius:14px}
   .app-bar .connection{padding-left:9px;margin-left:0}
   .app-bar button{padding:6px 10px;font-size:13px;min-height:36px}
   .app-bar .brand{font-size:18px}
-  .task-bar .route{font-size:13px}
 }
 
 /* Condensed archive keeps the last answer within the glanceable area. */
