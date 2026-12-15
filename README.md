@@ -4,6 +4,14 @@
 
 [下载 Dashboard 和配套安装器](https://github.com/hezeruyu/agent-trio-dashboard/archive/refs/heads/main.zip) · [只安装 Agent Trio Skill](https://github.com/hezeruyu/agent-trio) · [查看舞台设计](DESIGN-STAGE.md)
 
+## 59 秒演示 · 从派单到回报
+
+用“改登录页、检查配色”演示三方接力、并行执行和结果回传。视频使用模拟任务录制，带中文配音和字幕。
+
+https://github.com/user-attachments/assets/a83683da-f238-405b-9403-cb825070abb9
+
+角色素材来自 CrossPet，详见[作者署名与许可](assets/crosspet/LICENSE.md)。
+
 想先试试角色互动？下载并解压后双击 `index.html`，还可以查看《一息之间》的离线交接示例。
 
 ## 许可范围
