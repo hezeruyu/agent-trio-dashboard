@@ -1,8 +1,10 @@
 # Agent Trio · 交接现场
 
-看板显示 Codex、ZCode 和 Antigravity 之间的双向派单与续接。舞台在交接时只显示当前参与者，空闲时三位一起待机。已回报、失败和中断的任务可在历史记录展开。三方《一息之间》示例随项目提供，双击 `index.html` 可离线查看。
+在 Windows 桌面上，看清 Codex、ZCode 和 Antigravity 之间的每次交接。派单时窗口自动展开，点任务胶囊切换并行任务，回报后可在历史里查看详情。
 
-**快速获取**　[下载 Dashboard 主分支 ZIP](https://github.com/hezeruyu/agent-trio-dashboard/archive/refs/heads/main.zip) · [单独安装 agent-trio Skill](https://github.com/hezeruyu/agent-trio) · [查看交接舞台设计](DESIGN-STAGE.md)
+[下载 Dashboard 和配套安装器](https://github.com/hezeruyu/agent-trio-dashboard/archive/refs/heads/main.zip) · [只安装 Agent Trio Skill](https://github.com/hezeruyu/agent-trio) · [查看舞台设计](DESIGN-STAGE.md)
+
+想先试试角色互动？下载并解压后双击 `index.html`，还可以查看《一息之间》的离线交接示例。
 
 ## 许可范围
 
